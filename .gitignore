@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+venv311/
+
+# Third-party datasets are downloaded locally, never committed (size + licensing)
+data/external/
+
+# Training run outputs (large / regenerable); final models are committed explicitly
+runs/

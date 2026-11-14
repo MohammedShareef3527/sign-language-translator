@@ -1,0 +1,3 @@
+# Extra dependency needed only by the original desktop scripts in legacy/
+-r ../requirements.txt
+pyttsx3==2.99
