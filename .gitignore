@@ -10,3 +10,6 @@ data/external/
 
 # Training run outputs (large / regenerable); final models are committed explicitly
 runs/
+
+# Consented test recordings are personal data: kept locally, never committed by default
+data/recordings/

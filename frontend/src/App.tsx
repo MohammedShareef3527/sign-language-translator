@@ -1,0 +1,23 @@
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { MotionConfig } from "motion/react";
+
+// Route-level code splitting: the translator never downloads landing-page visuals and vice versa.
+const Landing = lazy(() => import("./pages/Landing"));
+const Translate = lazy(() => import("./pages/Translate"));
+
+export default function App() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <Suspense fallback={<div className="route-loading" role="status">Loading…</div>}>
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/translate" element={<Translate />} />
+            <Route path="*" element={<Landing />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </MotionConfig>
+  );
+}

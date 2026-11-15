@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Logo } from "../components/Logo";
+import { CameraStage } from "../components/CameraStage";
+import { LetterCard } from "../components/LetterCard";
+import { Composer } from "../components/Composer";
+import { VoiceReply } from "../components/VoiceReply";
+import { HistoryDrawer } from "../components/HistoryDrawer";
+import { useSignRecognition } from "../hooks/useSignRecognition";
+import type { Lang } from "../lib/api";
+import { loadHistory, newItem, saveHistory, type HistoryItem } from "../lib/history";
+import { speak } from "../lib/speech";
+
+const LOCALE: Record<Lang, string> = { asl: "en-US", isl: "en-IN" };
+
+function readLang(): Lang {
+  try {
+    return localStorage.getItem("signa.lang") === "isl" ? "isl" : "asl";
+  } catch {
+    return "asl";
+  }
+}
+
+export default function Translate() {
+  const [lang, setLang] = useState<Lang>(readLang);
+  const [text, setText] = useState("");
+  const [history, setHistory] = useState<HistoryItem[]>(loadHistory);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [pulseKey, setPulseKey] = useState(0);
+  const [flash, setFlash] = useState(false);
+  const [announce, setAnnounce] = useState("");
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 1800);
+  }, []);
+
+  const onAccept = useCallback((letter: string) => {
+    setText((t) => t + letter);
+    setPulseKey((k) => k + 1);
+    setAnnounce(`Added ${letter}`);
+    setFlash(true);
+    window.setTimeout(() => setFlash(false), 450);
+  }, []);
+
+  const { videoRef, canvasRef, phase, error, serviceError, rec, stats, start } = useSignRecognition({ lang, onAccept });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("signa.lang", lang);
+    } catch {
+      /* ignore */
+    }
+  }, [lang]);
+  useEffect(() => saveHistory(history), [history]);
+
+  const addSpace = useCallback(() => setText((t) => (t && !t.endsWith(" ") ? t + " " : t)), []);
+  const del = useCallback(() => setText((t) => t.slice(0, -1)), []);
+  const clear = useCallback(() => {
+    if (text.trim()) setHistory((h) => [newItem(text.trim(), lang), ...h]);
+    setText("");
+  }, [text, lang]);
+  const doSpeak = useCallback((t: string) => {
+    if (!speak(t, LOCALE[lang])) showToast("Speech output isn’t available in this browser");
+  }, [lang, showToast]);
+  const doCopy = useCallback(async (t: string) => {
+    try {
+      await navigator.clipboard.writeText(t);
+      showToast("Copied");
+    } catch {
+      showToast("Couldn’t copy — select the text manually");
+    }
+  }, [showToast]);
+
+  // Keyboard shortcuts (ignored while typing in a form field or with modifier keys).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (historyOpen || e.ctrlKey || e.metaKey || e.altKey || el.closest("input, textarea, select, [contenteditable='true']")) return;
+      if (e.key === " " && !el.closest("button, a")) { e.preventDefault(); addSpace(); }
+      else if (e.key === "Backspace") { e.preventDefault(); del(); }
+      else if (e.key.toLowerCase() === "s" && text) doSpeak(text);
+      else if (e.key.toLowerCase() === "c" && text) doCopy(text);
+      else if (e.key.toLowerCase() === "h") setHistoryOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [text, historyOpen, addSpace, del, doSpeak, doCopy]);
+
+  return (
+    <div className="tr">
+      <header className="tr-header">
+        <Logo />
+        <div className="seg" role="group" aria-label="Sign language">
+          <button aria-pressed={lang === "asl"} onClick={() => setLang("asl")} title="American Sign Language">ASL</button>
+          <button aria-pressed={lang === "isl"} onClick={() => setLang("isl")} title="Indian Sign Language">ISL</button>
+        </div>
+        <div className="tr-actions">
+          <button className="btn btn-ghost" onClick={() => setHistoryOpen(true)}>
+            History{history.length > 0 && <span style={{ color: "var(--night-muted)" }}>· {history.length}</span>}
+          </button>
+        </div>
+      </header>
+
+      {serviceError && phase === "running" && (
+        <div className="banner" role="alert">
+          <span>{serviceError} Start the backend (see README), then signing will resume automatically.</span>
+        </div>
+      )}
+
+      <main className="tr-main">
+        <CameraStage videoRef={videoRef} canvasRef={canvasRef} phase={phase} error={error} rec={rec} stats={stats} lang={lang} flash={flash} onStart={start} />
+        <motion.aside className="side" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.45, ease: "easeOut" }}>
+          <LetterCard rec={rec} pulseKey={pulseKey} />
+          <Composer
+            text={text}
+            langLabel={lang === "asl" ? "American Sign Language" : "Indian Sign Language"}
+            onSpace={addSpace}
+            onDelete={del}
+            onClear={clear}
+            onSpeak={() => doSpeak(text)}
+            onCopy={() => doCopy(text)}
+          />
+          <VoiceReply locale={LOCALE[lang]} />
+        </motion.aside>
+      </main>
+
+      <div className="sr-only" aria-live="polite">{announce}</div>
+
+      <HistoryDrawer
+        open={historyOpen}
+        items={history}
+        onClose={() => setHistoryOpen(false)}
+        onSpeak={doSpeak}
+        onCopy={doCopy}
+        onRestore={(it) => { setText(it.text); setLang(it.lang); setHistoryOpen(false); }}
+        onDelete={(id) => setHistory((h) => h.filter((x) => x.id !== id))}
+      />
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div className="toast" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}>
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

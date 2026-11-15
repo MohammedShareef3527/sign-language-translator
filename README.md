@@ -1,38 +1,84 @@
-# Sign Language Translator
+# Signa — Sign Language Translator
 
-Real-time sign language recognition from a webcam, targeting **ASL** (American Sign Language)
-and **ISL** (Indian Sign Language) fingerspelling, delivered as a web app.
+Real-time fingerspelling recognition (letters A–Z) for **ASL** (American Sign Language) and
+**ISL** (Indian Sign Language) from a webcam, as a web app.
 
-## Current status (honest)
+Hand tracking (MediaPipe) runs **in the browser**; only hand-point coordinates are sent to the
+local Python backend, which runs the trained letter classifiers. Camera video never leaves the browser.
+
+## Status
 
 | Area | Status |
 |---|---|
-| Trained recognition model | **None yet.** `legacy/model.pkl` was trained on a single class ("A") and predicts "A" for any input — it is kept for the record only. |
-| Dataset | 1,041 frames of one letter ("A", one signer, one session) in `data/legacy/`. Not enough to train a real model. |
-| Web app | Not built yet (planned). |
-| Original desktop scripts | Archived in `legacy/` (OpenCV windows, rule-based A/B/C demo, pyttsx3 speech). |
+| ASL letters model | Trained (MLP). 97.8% on held-out ASL-NOW test frames; **35% on a different signer/camera** (see `docs/03-model-training.md`). |
+| ISL letters model | Trained (logistic regression). 97.2% ± 1.8 in 5-fold CV — optimistic, same 4 signers across folds. |
+| Translator web app | Working: camera, live landmarks, confidence, hold-to-accept smoothing, text editing, speech output, voice replies (Chrome/Edge), history. |
+| Recording mode (signer-independent test data) | Planned (next step). |
+| Animated landing page | Planned. |
 
-See `docs/` (added as phases complete) for the audit and training reports.
+Real-world accuracy on new signers has **not** been measured yet — that needs the recording mode.
+
+## Run it
+
+Requires Python 3.11 and Node 20+.
+
+```bash
+# one-time setup
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt      # Windows (use .venv/bin/pip elsewhere)
+cd frontend && npm install && npm run build && cd ..
+
+# start (serves the app and the API on one port)
+.venv\Scripts\python -m uvicorn backend.app:app --port 8000
+```
+
+Open http://127.0.0.1:8000, choose **Start translating**, allow the camera.
+
+### Development (hot reload)
+
+```bash
+.venv\Scripts\python -m uvicorn backend.app:app --port 8000 --reload   # terminal 1
+cd frontend && npm run dev                                               # terminal 2 → http://127.0.0.1:5180
+```
+
+### Tests
+
+```bash
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest tests -q        # backend API
+cd frontend && npm test                         # recognition smoothing logic
+```
+
+## How recognition works
+
+1. MediaPipe Hand Landmarker (browser, GPU when available) → 21 points per hand.
+   ASL tracks 1 hand (≈50 ms/frame on an Intel UHD laptop GPU); ISL tracks 2 (≈100 ms/frame).
+2. `POST /api/predict` → the backend converts points to wrist-relative, palm-scaled features
+   (`ml/features.py`, identical to training) and returns class probabilities.
+3. The browser smooths probabilities over time (`frontend/src/lib/recognizer.ts`). A letter is
+   added only after it stays ≥ 80% confident for 0.8 s; repeating a letter requires relaxing the
+   hand in between. Lower-confidence guesses are shown as "Unsure" and never added.
+
+## Retrain the models
+
+```bash
+python scripts/download_asl_now.py                      # ASL-NOW (MIT)
+python -m ml.train_asl                                  # -> models/asl_letters, reports/asl_letters
+python -m ml.train_isl                                  # -> models/isl_letters, reports/isl_letters
+```
+
+ISL source images must be downloaded manually first — see `docs/02-datasets.md` and `data/ATTRIBUTION.md`.
 
 ## Project layout
 
 ```
-legacy/          Original desktop scripts + the 1-class model.pkl (archived, unchanged)
-data/legacy/     The only existing recordings (A.csv) — see data/legacy/README.md
-data/external/   Downloaded third-party datasets (git-ignored; see licensing notes)
-requirements.txt Core ML/data dependencies
+backend/         FastAPI app (prediction API, recordings API, serves the built frontend)
+frontend/        React + Vite + TypeScript web app
+ml/              Features, augmentation, dataset loaders, training scripts
+models/          Trained classifiers + MediaPipe hand_landmarker.task
+data/            Processed landmarks, attribution; external/ and recordings/ are git-ignored
+reports/         Training logs, metrics, confusion matrices
+docs/            Audit, dataset licensing, training report
+legacy/          Original desktop scripts (archived)
+tests/           Backend tests
 ```
-
-## Setup
-
-Requires Python 3.11.
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-pip install -r requirements.txt
-```
-
-To run the original desktop demos: `pip install -r legacy/requirements.txt`, then from
-inside `legacy/`, e.g. `python rule_based_translator.py`.
-Note: `legacy/realtime_translator.py` runs but its model always outputs "A".
