@@ -13,8 +13,8 @@ local Python backend, which runs the trained letter classifiers. Camera video ne
 | ASL letters model | Trained (MLP). 97.8% on held-out ASL-NOW test frames; **35% on a different signer/camera** (see `docs/03-model-training.md`). |
 | ISL letters model | Trained (logistic regression). 97.2% ± 1.8 in 5-fold CV — optimistic, same 4 signers across folds. |
 | Translator web app | Working: camera, live landmarks, confidence, hold-to-accept smoothing, text editing, speech output, voice replies (Chrome/Edge), history. |
-| Recording mode (signer-independent test data) | Planned (next step). |
-| Animated landing page | Planned. |
+| Recording mode (signer-independent test data) | Working: `/record` saves consented landmark frames; `python scripts/evaluate_recordings.py` scores them. |
+| Landing page | "Paper Sky": procedural WebGL sky + real-landmark hand (three.js, lazy-loaded, pauses off-screen, still frame for reduced motion, CSS fallback). |
 
 Real-world accuracy on new signers has **not** been measured yet — that needs the recording mode.
 
