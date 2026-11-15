@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { Link } from "react-router-dom";
 import { Logo } from "../components/Logo";
 import { CameraStage } from "../components/CameraStage";
 import { LetterCard } from "../components/LetterCard";
@@ -99,6 +100,7 @@ export default function Translate() {
           <button aria-pressed={lang === "isl"} onClick={() => setLang("isl")} title="Indian Sign Language">ISL</button>
         </div>
         <div className="tr-actions">
+          <Link to="/record" className="btn btn-ghost">Record <span className="long">test data</span></Link>
           <button className="btn btn-ghost" onClick={() => setHistoryOpen(true)}>
             History{history.length > 0 && <span style={{ color: "var(--night-muted)" }}>· {history.length}</span>}
           </button>

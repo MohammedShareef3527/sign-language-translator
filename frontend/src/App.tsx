@@ -5,6 +5,7 @@ import { MotionConfig } from "motion/react";
 // Route-level code splitting: the translator never downloads landing-page visuals and vice versa.
 const Landing = lazy(() => import("./pages/Landing"));
 const Translate = lazy(() => import("./pages/Translate"));
+const RecordPage = lazy(() => import("./pages/Record"));
 
 export default function App() {
   return (
@@ -14,6 +15,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/translate" element={<Translate />} />
+            <Route path="/record" element={<RecordPage />} />
             <Route path="*" element={<Landing />} />
           </Routes>
         </Suspense>
