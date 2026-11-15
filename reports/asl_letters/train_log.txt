@@ -1,0 +1,16 @@
+ASL-NOW: 2122 samples, 26 classes | train 1485 val 318 test 319
+  aug=0 logreg         train_acc=0.980 val_acc=0.934 val_f1=0.937 (4.5s)
+  aug=0 knn            train_acc=1.000 val_acc=0.937 val_f1=0.941 (0.0s)
+  aug=0 random_forest  train_acc=1.000 val_acc=0.950 val_f1=0.957 (4.8s)
+  aug=0 svm_rbf        train_acc=0.982 val_acc=0.947 val_f1=0.950 (1.0s)
+  aug=0 mlp            train_acc=0.979 val_acc=0.956 val_f1=0.958 (2.2s)
+  aug=5 logreg         train_acc=0.982 val_acc=0.953 val_f1=0.957 (2.6s)
+  aug=5 knn            train_acc=1.000 val_acc=0.943 val_f1=0.949 (0.0s)
+  aug=5 random_forest  train_acc=1.000 val_acc=0.962 val_f1=0.968 (25.6s)
+  aug=5 svm_rbf        train_acc=0.989 val_acc=0.965 val_f1=0.968 (13.3s)
+  aug=5 mlp            train_acc=0.997 val_acc=0.969 val_f1=0.969 (15.5s)
+Selected on validation: mlp aug=5
+TEST: {'accuracy': 0.9780564263322884, 'macro_precision': 0.9792634901330552, 'macro_recall': 0.9822301096339559, 'macro_f1': 0.9795869325464086, 'n': 319}
+CROSS-DATASET (NITR): {'accuracy': 0.35051546391752575, 'macro_precision': 0.42857142857142855, 'macro_recall': 0.2806278076645777, 'macro_f1': 0.3276949955239828, 'n': 485, 'classes_present': {np.str_('B'): 1, np.str_('C'): 438, np.str_('E'): 4, np.str_('G'): 19, np.str_('J'): 6, np.str_('S'): 13, np.str_('Z'): 4}, 'accuracy_at_confidence': {'0.6': {'kept_fraction': 0.44329896907216493, 'accuracy_on_kept': 0.46511627906976744}, '0.8': {'kept_fraction': 0.16907216494845362, 'accuracy_on_kept': 0.7195121951219512}, '0.9': {'kept_fraction': 0.08453608247422681, 'accuracy_on_kept': 0.8536585365853658}}}
+latency per frame (features+predict_proba): 1.10 ms
+saved model -> C:\Users\suhea\OneDrive\Desktop\desktop\projects\SignLanguageTranslator-GitHub\models\asl_letters

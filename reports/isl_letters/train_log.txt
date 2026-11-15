@@ -1,0 +1,14 @@
+images: 520 total, 65 padded duplicates removed, 455 unique
+usable (>=1 hand detected): 451 samples, 26 classes, min/median/max per class: 14/18/20
+  aug= 0 logreg         cv_acc=0.964+/-0.019 cv_f1=0.962+/-0.020
+  aug= 0 knn            cv_acc=0.958+/-0.017 cv_f1=0.954+/-0.017
+  aug= 0 random_forest  cv_acc=0.965+/-0.019 cv_f1=0.963+/-0.020
+  aug= 0 svm_rbf        cv_acc=0.887+/-0.036 cv_f1=0.865+/-0.048
+  aug= 0 mlp            cv_acc=0.931+/-0.041 cv_f1=0.928+/-0.043
+  aug=10 logreg         cv_acc=0.972+/-0.018 cv_f1=0.971+/-0.019
+  aug=10 knn            cv_acc=0.971+/-0.019 cv_f1=0.970+/-0.020
+  aug=10 random_forest  cv_acc=0.972+/-0.018 cv_f1=0.971+/-0.018
+  aug=10 svm_rbf        cv_acc=0.970+/-0.019 cv_f1=0.970+/-0.019
+  aug=10 mlp            cv_acc=0.970+/-0.021 cv_f1=0.968+/-0.023
+Selected: logreg aug=10
+latency per frame: 0.64 ms | saved -> C:\Users\suhea\OneDrive\Desktop\desktop\projects\SignLanguageTranslator-GitHub\models\isl_letters
