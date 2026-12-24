@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
+from backend import sequences as seq
 from ml.features import FEATURES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +37,21 @@ HAND_LANDMARKER = MODELS_DIR / "mediapipe" / "hand_landmarker.task"
 # (the Docker image does): SIGNA_RECORDINGS=off.
 RECORDINGS_ENABLED = os.environ.get("SIGNA_RECORDINGS", "on").strip().lower() not in {"off", "0", "false", "no"}
 SIGNER_RE = re.compile(r"^[A-Za-z0-9_-]{1,24}$")
+SEQUENCES_DIR = RECORDINGS_DIR / "sequences"
+
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+# Upload and disk limits (bytes). Recording endpoints refuse anything that would exceed them.
+MAX_UPLOAD_BYTES = _env_int("SIGNA_MAX_UPLOAD_BYTES", 1_000_000)
+MAX_RECORDINGS_BYTES = _env_int("SIGNA_RECORDINGS_MAX_MB", 1024) * 1_000_000
+MAX_SIGNER_FILE_BYTES = _env_int("SIGNA_RECORDINGS_MAX_SIGNER_MB", 25) * 1_000_000
+UPLOAD_PATHS = ("/api/recordings", "/api/sequences")
 
 Lang = Literal["asl", "isl"]
 Point = list[float]
@@ -63,6 +79,42 @@ class LoadedModel:
 MODELS: dict[str, LoadedModel] = {"asl": LoadedModel("asl_letters"), "isl": LoadedModel("isl_letters")}
 
 app = FastAPI(title="Signa", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+
+class UploadLimit:
+    """Reject recording uploads larger than MAX_UPLOAD_BYTES (413) before they are parsed,
+    whether or not the client sends Content-Length."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT") or not scope["path"].startswith(UPLOAD_PATHS):
+            return await self.app(scope, receive, send)
+        limit = MAX_UPLOAD_BYTES
+        declared = dict(scope["headers"]).get(b"content-length")
+        if declared is not None and (not declared.isdigit() or int(declared) > limit):
+            return await JSONResponse({"detail": "upload too large"}, status_code=413)(scope, receive, send)
+        body, more = bytearray(), True
+        while more:
+            msg = await receive()
+            body += msg.get("body", b"")
+            more = msg.get("more_body", False)
+            if len(body) > limit:
+                return await JSONResponse({"detail": "upload too large"}, status_code=413)(scope, receive, send)
+        sent = False
+
+        async def replay():
+            nonlocal sent
+            if sent:
+                return {"type": "http.disconnect"}
+            sent = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        return await self.app(scope, replay, send)
+
+
+app.add_middleware(UploadLimit)
 
 
 def _validate_hands(hands: list[list[Point]]) -> list[list[Point]]:
@@ -148,13 +200,18 @@ def save_recording(req: RecordingRequest):
     if req.label not in MODELS[req.lang].classes:
         raise HTTPException(400, f"unknown label {req.label!r} for {req.lang}")
     out = RECORDINGS_DIR / req.lang / f"{req.signer}.jsonl"
-    out.parent.mkdir(parents=True, exist_ok=True)
     ts = datetime.now(timezone.utc).isoformat()
     batch = uuid.uuid4().hex[:12]
+    lines = "".join(json.dumps({"ts": ts, "batch": batch, "i": i, "lang": req.lang, "signer": req.signer,
+                                "setting": req.setting, "label": req.label, "hands": hands}) + "\n"
+                    for i, hands in enumerate(req.frames))
+    try:
+        seq.ensure_room(RECORDINGS_DIR, out, len(lines.encode()), MAX_RECORDINGS_BYTES, MAX_SIGNER_FILE_BYTES)
+    except seq.StorageFull as e:
+        raise HTTPException(507, str(e))
+    out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("a", encoding="utf-8") as f:
-        for i, hands in enumerate(req.frames):
-            f.write(json.dumps({"ts": ts, "batch": batch, "i": i, "lang": req.lang, "signer": req.signer,
-                                "setting": req.setting, "label": req.label, "hands": hands}) + "\n")
+        f.write(lines)
     return {"saved": len(req.frames), "file": f"data/recordings/{req.lang}/{req.signer}.jsonl"}
 
 
@@ -171,6 +228,49 @@ def recording_summary(lang: Lang, signer: str):
                 lab = json.loads(line)["label"]
                 counts[lab] = counts.get(lab, 0) + 1
     return {"lang": lang, "signer": signer, "counts": counts}
+
+
+# ---------- Recording mode v2: temporal sequences (docs/05-temporal-recordings.md) ----------
+
+@app.get("/api/sequences/rules")
+def sequence_rules():
+    return seq.RULES
+
+
+@app.post("/api/sequences")
+def save_sequence(req: seq.SequenceRequest):
+    _require_recordings()
+    if not req.consent:
+        raise HTTPException(400, "consent is required to save recordings")
+    try:
+        stats = seq.check_sequence(req, MODELS[req.lang].classes)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    try:
+        return seq.save(SEQUENCES_DIR, RECORDINGS_DIR, req, stats, MAX_RECORDINGS_BYTES, MAX_SIGNER_FILE_BYTES)
+    except seq.StorageFull as e:
+        raise HTTPException(507, str(e))
+
+
+@app.get("/api/sequences/summary")
+def sequence_summary(lang: Lang, signer: str):
+    _require_recordings()
+    if not SIGNER_RE.match(signer):
+        raise HTTPException(400, "invalid signer code")
+    path = SEQUENCES_DIR / lang / f"{signer}.jsonl"
+    classes = MODELS[lang].classes
+    return {"lang": lang, "signer": signer, "counts": seq.counts(path, classes),
+            "recent": {c: seq.last_ids(path, c) for c in classes}}
+
+
+@app.delete("/api/sequences/{seq_id}")
+def delete_sequence(seq_id: str, lang: Lang, signer: str):
+    _require_recordings()
+    if not SIGNER_RE.match(signer) or not re.fullmatch(r"[0-9a-f]{32}", seq_id):
+        raise HTTPException(400, "invalid signer code or recording id")
+    if not seq.delete(SEQUENCES_DIR, lang, signer, seq_id):
+        raise HTTPException(404, "recording not found")
+    return {"deleted": seq_id}
 
 
 @app.get("/models/hand_landmarker.task")

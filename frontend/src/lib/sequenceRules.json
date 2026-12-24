@@ -1,0 +1,24 @@
+{
+  "schema": "signa.sequence/1",
+  "min_frames": 8,
+  "max_frames": 180,
+  "min_duration_ms": 600,
+  "max_duration_ms": 6000,
+  "max_start_ms": 250,
+  "min_visible_fraction": 0.6,
+  "max_gap_ms": 500,
+  "max_hands": 2,
+  "coord_abs_max": 10.0,
+  "window_ms": {
+    "static": 2000,
+    "motion": 3000
+  },
+  "motion_letters": {
+    "asl": [
+      "J",
+      "Z"
+    ],
+    "isl": []
+  },
+  "max_takes_per_letter": 50
+}
