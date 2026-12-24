@@ -37,6 +37,7 @@ export interface RecognizerState {
   status: RecognitionStatus;
   top: Guess | null;          // smoothed best guess (may be below threshold)
   alternatives: Guess[];      // next best guesses
+  ranked: Guess[];            // every class, smoothed, best first (empty when no hand)
   holdProgress: number;       // 0..1 progress towards acceptance
   accepted: string | null;    // set only on the frame a letter is accepted
 }
@@ -96,13 +97,13 @@ export class Recognizer {
       }
       if (this.lockedLabel) {
         this.holdLabel = null;
-        return { status: "locked", top, alternatives, holdProgress: 1, accepted: null };
+        return { status: "locked", top, alternatives, ranked, holdProgress: 1, accepted: null };
       }
     }
 
     if (top.p < this.opts.threshold) {
       this.holdLabel = null;
-      return { status: "unsure", top, alternatives, holdProgress: 0, accepted: null };
+      return { status: "unsure", top, alternatives, ranked, holdProgress: 0, accepted: null };
     }
 
     if (this.holdLabel !== top.label) {
@@ -113,9 +114,9 @@ export class Recognizer {
     if (progress >= 1) {
       this.lockedLabel = top.label;
       this.holdLabel = null;
-      return { status: "locked", top, alternatives, holdProgress: 1, accepted: top.label };
+      return { status: "locked", top, alternatives, ranked, holdProgress: 1, accepted: top.label };
     }
-    return { status: "holding", top, alternatives, holdProgress: progress, accepted: null };
+    return { status: "holding", top, alternatives, ranked, holdProgress: progress, accepted: null };
   }
 
   private noHand(now: number): RecognizerState {
@@ -128,6 +129,6 @@ export class Recognizer {
         this.releaseStart = null;
       }
     }
-    return { status: "nohand", top: null, alternatives: [], holdProgress: 0, accepted: null };
+    return { status: "nohand", top: null, alternatives: [], ranked: [], holdProgress: 0, accepted: null };
   }
 }

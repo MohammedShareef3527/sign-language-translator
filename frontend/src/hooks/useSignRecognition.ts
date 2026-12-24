@@ -12,7 +12,7 @@ export interface Stats {
   hands: number;
 }
 
-const IDLE_STATE: RecognizerState = { status: "nohand", top: null, alternatives: [], holdProgress: 0, accepted: null };
+const IDLE_STATE: RecognizerState = { status: "nohand", top: null, alternatives: [], ranked: [], holdProgress: 0, accepted: null };
 
 const STATUS_COLOR: Record<RecognizerState["status"], string> = {
   nohand: "#8EA2FF",

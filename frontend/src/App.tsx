@@ -7,6 +7,7 @@ const Landing = lazy(() => import("./pages/Landing"));
 const Translate = lazy(() => import("./pages/Translate"));
 const RecordPage = lazy(() => import("./pages/Record"));
 const CalibratePage = lazy(() => import("./pages/Calibrate"));
+const LearnPage = lazy(() => import("./pages/Learn"));
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
             <Route path="/translate" element={<Translate />} />
             <Route path="/record" element={<RecordPage />} />
             <Route path="/calibrate" element={<CalibratePage />} />
+            <Route path="/learn" element={<LearnPage />} />
             <Route path="*" element={<Landing />} />
           </Routes>
         </Suspense>

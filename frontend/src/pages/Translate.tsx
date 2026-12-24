@@ -112,6 +112,7 @@ export default function Translate() {
               Personal {personal.enabled ? "on" : "off"}
             </button>
           )}
+          <Link to="/learn" className="btn btn-ghost">Learn</Link>
           <Link to="/calibrate" className="btn btn-ghost">Calibrate</Link>
           <Link to="/record" className="btn btn-ghost">Record <span className="long">test data</span></Link>
           <button className="btn btn-ghost" onClick={() => setHistoryOpen(true)}>
