@@ -125,6 +125,7 @@ export default function RecordPage() {
         <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
           <Logo />
           <Link to="/translate" className="btn btn-ghost">← Translator</Link>
+          <Link to="/record/sequences" className="btn btn-ghost">Record movements →</Link>
         </div>
         <h1 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: 22 }}>Recording mode</h1>
         <span style={{ fontSize: 13, color: "var(--night-muted)", maxWidth: 420 }}>

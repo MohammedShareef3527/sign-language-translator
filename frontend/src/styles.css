@@ -208,3 +208,29 @@ button { font: inherit; }
 .quiz-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: var(--night-muted); }
 .quiz-list li.ok strong { color: var(--ok); }
 .quiz-list li.miss strong { color: var(--danger); }
+
+/* ---------- Recording mode v2 (sequences) ---------- */
+.kind-badge { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #222631; color: var(--night-muted); }
+.kind-badge.motion { background: rgba(142,162,255,.15); color: var(--glow-cobalt); }
+.rec-meter { display: grid; grid-template-columns: 96px 1fr 72px; align-items: center; gap: 10px; font-size: 13px; color: var(--night-muted); }
+.rec-meter span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px 14px; font-size: 14px; }
+.checklist li::before { display: inline-block; width: 1.3em; font-weight: 700; }
+.checklist li.ok::before { content: "✓"; color: var(--ok); }
+.checklist li.bad { color: var(--danger); }
+.checklist li.bad::before { content: "✗"; }
+.checklist li.warn { color: var(--warn); }
+.checklist li.warn::before { content: "!"; }
+.replay { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.replay .hand-pose { width: min(260px, 100%); }
+.replay-controls { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 420px; }
+.replay-controls input[type="range"] { flex: 1; accent-color: var(--cobalt); min-height: 44px; }
+.replay-controls .btn { min-height: 40px; padding: 0 14px; }
+.replay-gap { position: absolute; top: 10px; left: 10px; font-size: 12px; font-weight: 600; color: var(--warn); background: var(--warn-bg); padding: 3px 8px; border-radius: 999px; }
+.replay-empty { padding: 24px; border-radius: 16px; border: 1px dashed var(--night-line); color: var(--night-muted); font-size: 14px; }
+.letter-tile { position: relative; }
+.letter-tile.motion { text-decoration: underline; text-underline-offset: 4px; }
+.tile-count { position: absolute; right: 4px; bottom: 2px; font-size: 10px; font-weight: 600; opacity: .8; }
+@media (max-width: 700px) {
+  .rec-meter { grid-template-columns: 80px 1fr 60px; }
+}
