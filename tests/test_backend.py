@@ -1,14 +1,14 @@
 """Backend API tests. Run: python -m pytest tests -q"""
 import json
-import shutil
+from pathlib import Path
 
 import numpy as np
 from fastapi.testclient import TestClient
 
 from backend import app as app_module
-from ml.datasets import load_asl_now
 
 client = TestClient(app_module.app)
+ASL_SAMPLES = json.loads((Path(__file__).parent / "fixtures" / "asl_now_samples.json").read_text())["samples"]
 
 
 def test_health_lists_both_models():
@@ -18,16 +18,15 @@ def test_health_lists_both_models():
 
 
 def test_predict_real_asl_sample_returns_probability_vector():
-    hands, y, _ = load_asl_now()
-    # A training-distribution sample should be classified correctly (sanity check, not an accuracy claim).
+    # Training-distribution samples should be classified correctly (sanity check, not an accuracy claim).
     correct = 0
-    for i in range(0, len(y), 200):
-        r = client.post("/api/predict", json={"lang": "asl", "hands": [hands[i][0].tolist()]})
+    for s in ASL_SAMPLES:
+        r = client.post("/api/predict", json={"lang": "asl", "hands": [s["hand"]]})
         assert r.status_code == 200
         body = r.json()
         assert abs(sum(body["probs"]) - 1) < 1e-3
         assert body["label"] == body["classes"][int(np.argmax(body["probs"]))]
-        correct += body["label"] == y[i]
+        correct += body["label"] == s["label"]
     assert correct >= 9  # of 11 samples
 
 
@@ -57,6 +56,31 @@ def test_recordings_require_consent_and_are_saved(tmp_path, monkeypatch):
     assert len(lines) == 2 and json.loads(lines[0])["label"] == "A"
     s = client.get("/api/recordings/summary", params={"lang": "asl", "signer": "T01"}).json()
     assert s["counts"]["A"] == 2 and s["counts"]["B"] == 0
+
+
+def test_recordings_can_be_turned_off(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_module, "RECORDINGS_DIR", tmp_path)
+    monkeypatch.setattr(app_module, "RECORDINGS_ENABLED", False)
+    frame = [np.zeros((21, 3)).tolist()]
+    r = client.post("/api/recordings", json={"lang": "asl", "signer": "T01", "setting": "", "label": "A",
+                                             "consent": True, "frames": [frame]})
+    assert r.status_code == 403
+    assert client.get("/api/recordings/summary", params={"lang": "asl", "signer": "T01"}).status_code == 403
+    assert client.get("/api/health").json()["recordings"] is False
+    assert not any(tmp_path.iterdir())
+
+
+def test_feature_versions_are_rotation_and_scale_invariant_where_expected():
+    from ml.features import FEATURES, joint_angles
+    hand = np.random.default_rng(1).random((21, 3)).astype(np.float32)
+    t = 0.4
+    rot = np.array([[np.cos(t), -np.sin(t), 0], [np.sin(t), np.cos(t), 0], [0, 0, 1]], np.float32)
+    moved = hand @ rot.T * 1.7 + 0.2
+    assert np.allclose(joint_angles(hand), joint_angles(moved), atol=1e-4)
+    assert FEATURES["single_hand_v2"](hand).shape == (92,)
+    assert FEATURES["two_hand_v2"]([hand, moved]).shape == (190,)
+    # v1 must stay byte-for-byte stable: saved models depend on it.
+    assert FEATURES["single_hand_v1"](hand).shape == (73,) and FEATURES["two_hand_v1"]([hand]).shape == (152,)
 
 
 def test_hand_landmarker_model_is_served():

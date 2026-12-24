@@ -45,9 +45,28 @@ cd frontend && npm run dev                                               # termi
 
 ```bash
 .venv\Scripts\pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest tests -q        # backend API
+.venv\Scripts\python -m pytest tests -q        # backend API + features
 cd frontend && npm test                         # recognition smoothing logic
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) runs both test suites and the frontend build on every
+push to `main` and on pull requests.
+
+## Deploy
+
+The `Dockerfile` builds the frontend and serves it with the API from one small container
+(server dependencies only: `requirements-server.txt`; no MediaPipe/OpenCV on the server).
+
+```bash
+docker build -t signa .
+docker run -p 8000:8000 signa        # http://localhost:8000
+```
+
+It listens on `$PORT`, so it runs as-is on container hosts such as Render, Railway, Fly.io or
+Google Cloud Run. Browsers only allow the camera on `https://` (or `localhost`), which these hosts
+provide. Recording mode is **off** in the container (`SIGNA_RECORDINGS=off`): a public server should
+not accept files from anyone, and container disks are wiped on redeploy. Set `SIGNA_RECORDINGS=on`
+only for a private deployment with a persistent volume at `/app/data/recordings`.
 
 ## How recognition works
 

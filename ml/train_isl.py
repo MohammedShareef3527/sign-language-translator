@@ -28,14 +28,15 @@ from sklearn.model_selection import RepeatedStratifiedKFold
 
 from ml.augment import augment_hands
 from ml.datasets import load_extracted
-from ml.features import two_hand_features
+from ml.features import FEATURES
 from ml.train_asl import candidates, metrics, save_confusion, select_best
 
 SEED = 42
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "models" / "isl_letters"
 REPORT_DIR = ROOT / "reports" / "isl_letters"
-FEATURE_VERSION = "two_hand_v1"
+FEATURE_VERSION = "two_hand_v1"  # v2 (joint angles) is available but not adopted: docs/03-model-training.md
+hands_features = FEATURES[FEATURE_VERSION]
 MANIFEST = ROOT / "data" / "external" / "isl_mendeley_marathi" / "manifest.csv"
 
 
@@ -49,13 +50,13 @@ def padded_duplicates():
 
 
 def featurize(hands_list):
-    return np.stack([two_hand_features(h) for h in hands_list])
+    return np.stack([hands_features(h) for h in hands_list])
 
 
 def augmented(hands_list, y, copies, rng):
     X, Y = [featurize(hands_list)], [y]
     for _ in range(copies):
-        X.append(np.stack([two_hand_features(augment_hands(h, rng)) for h in hands_list])); Y.append(y)
+        X.append(np.stack([hands_features(augment_hands(h, rng)) for h in hands_list])); Y.append(y)
     return np.concatenate(X), np.concatenate(Y)
 
 
@@ -116,9 +117,9 @@ def main():
     Xf, Yf = augmented(hands, y, best["aug_copies"], rng)
     final = candidates()[best["model"]]().fit(Xf, Yf)
     one = hands[0]
-    for _ in range(20): final.predict_proba(two_hand_features(one)[None])
+    for _ in range(20): final.predict_proba(hands_features(one)[None])
     t = time.perf_counter(); N = 300
-    for _ in range(N): final.predict_proba(two_hand_features(one)[None])
+    for _ in range(N): final.predict_proba(hands_features(one)[None])
     latency_ms = (time.perf_counter() - t) / N * 1000
 
     joblib.dump(final, MODEL_DIR / "model.joblib")

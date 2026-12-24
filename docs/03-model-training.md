@@ -59,6 +59,27 @@ Sequence models need video sequences of dynamic signs (word-level phase).
   used for training), via a recording mode in the web app. Target: ≥ 3 people × 26 letters × ~20
   frames per language. Those recordings can then also be used for training with a proper by-signer split.
 
+## Experiment: joint-angle features (`single_hand_v2`, 2026-12-23) — not adopted
+
+`ml/features.py` defines `single_hand_v2` / `two_hand_v2`: v1 plus 15 finger-joint bend angles and
+4 spread angles between neighbouring fingers. Angles are invariant to in-plane rotation, scale,
+position and mirroring, so the hope was better transfer to new signers and cameras.
+ASL was retrained with the unchanged protocol (selected: MLP, 5× augmentation):
+
+| ASL | v1 (shipped) | v2 |
+|---|---|---|
+| ASL-NOW held-out test: accuracy / macro F1 | 0.978 / 0.980 | 0.984 / 0.987 |
+| NITR cross-dataset: accuracy / macro F1 | 0.351 / 0.328 | 0.202 / 0.406 |
+| NITR, confidence ≥ 0.8: accuracy on kept (kept) | 0.72 (17%) | 0.16 (39%) |
+| NITR letters other than C: accuracy (n = 47) | 0.55 | 0.47 |
+
+v2 fits the training signers slightly better but did **not** transfer better. The macro-F1 gain on
+NITR comes from "B", which has a single frame. v2 confidently calls this signer's C an O, which matters
+because the app relies on the confidence threshold. The shipped models stay on v1. Re-run this comparison
+once signer-independent recordings exist: NITR is effectively a one-letter test (438 of 485 frames are C).
+To try it: set `FEATURE_VERSION` in `ml/train_asl.py` / `ml/train_isl.py`. The backend loads any
+version listed in `ml.features.FEATURES`.
+
 ## Not yet supported
 
 - J and Z are motion letters. The models classify them from a single frame (a snapshot of the motion).

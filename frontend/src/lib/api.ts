@@ -62,6 +62,9 @@ export function saveRecording(p: RecordingPayload) {
 
 export async function recordingSummary(lang: Lang, signer: string): Promise<Record<string, number>> {
   const r = await fetch(`/api/recordings/summary?lang=${lang}&signer=${encodeURIComponent(signer)}`);
-  if (!r.ok) throw new ApiError("Could not load recording progress.");
+  if (!r.ok) {
+    const detail = await r.json().then((j) => j.detail).catch(() => null);
+    throw new ApiError(typeof detail === "string" ? detail : "Could not load recording progress.");
+  }
   return (await r.json()).counts;
 }

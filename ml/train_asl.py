@@ -33,24 +33,25 @@ from sklearn.svm import SVC
 
 from ml.augment import augment_hands
 from ml.datasets import load_asl_now, load_extracted
-from ml.features import single_hand_features
+from ml.features import FEATURES
 
 SEED = 42
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "models" / "asl_letters"
 REPORT_DIR = ROOT / "reports" / "asl_letters"
-FEATURE_VERSION = "single_hand_v1"
+FEATURE_VERSION = "single_hand_v1"  # v2 (joint angles) was tried and not adopted: docs/03-model-training.md
+hand_features = FEATURES[FEATURE_VERSION]
 
 
 def featurize(hands_list):
-    return np.stack([single_hand_features(h[0]) for h in hands_list])
+    return np.stack([hand_features(h[0]) for h in hands_list])
 
 
 def expand_with_augmentation(hands_list, y, copies, rng):
     X = [featurize(hands_list)]
     Y = [y]
     for _ in range(copies):
-        X.append(np.stack([single_hand_features(augment_hands(h, rng)[0]) for h in hands_list]))
+        X.append(np.stack([hand_features(augment_hands(h, rng)[0]) for h in hands_list]))
         Y.append(y)
     return np.concatenate(X), np.concatenate(Y)
 
@@ -148,7 +149,7 @@ def main():
     nitr = ROOT / "data" / "processed" / "nitr_landmarks.npz"
     if nitr.exists():
         h2, y2, _ = load_extracted("nitr_landmarks.npz")
-        X2 = np.stack([single_hand_features(h[0]) for h in h2])
+        X2 = np.stack([hand_features(h[0]) for h in h2])
         p2 = final.predict(X2)
         conf2 = final.predict_proba(X2).max(1)
         present = sorted(set(y2))  # MediaPipe detects hands in only a few NITR classes; average over those
@@ -165,10 +166,10 @@ def main():
     # Inference latency of feature extraction + prediction for one frame.
     one = hands[te[0]]
     for _ in range(20):
-        final.predict_proba(single_hand_features(one[0])[None])
+        final.predict_proba(hand_features(one[0])[None])
     t = time.perf_counter(); N = 500
     for _ in range(N):
-        final.predict_proba(single_hand_features(one[0])[None])
+        final.predict_proba(hand_features(one[0])[None])
     latency_ms = (time.perf_counter() - t) / N * 1000
     print(f"latency per frame (features+predict_proba): {latency_ms:.2f} ms")
 

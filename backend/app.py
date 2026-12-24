@@ -9,6 +9,7 @@ Run (from the project root):
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 import uuid
@@ -23,7 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from ml.features import single_hand_features, two_hand_features
+from ml.features import FEATURES
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS_DIR = ROOT / "models"
@@ -31,7 +32,9 @@ RECORDINGS_DIR = ROOT / "data" / "recordings"
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 HAND_LANDMARKER = MODELS_DIR / "mediapipe" / "hand_landmarker.task"
 
-FEATURES = {"single_hand_v1": single_hand_features, "two_hand_v1": two_hand_features}
+# Recording mode writes consented landmark files to local disk. Turn it off on public deployments
+# (the Docker image does): SIGNA_RECORDINGS=off.
+RECORDINGS_ENABLED = os.environ.get("SIGNA_RECORDINGS", "on").strip().lower() not in {"off", "0", "false", "no"}
 SIGNER_RE = re.compile(r"^[A-Za-z0-9_-]{1,24}$")
 
 Lang = Literal["asl", "isl"]
@@ -47,13 +50,14 @@ class LoadedModel:
         self.model = joblib.load(MODELS_DIR / folder / "model.joblib")
         self.classes = [str(c) for c in self.model.classes_]
         self.feature_version = meta["feature_version"]
+        self._features = FEATURES[self.feature_version]
 
     def featurize(self, hands: list[np.ndarray]) -> np.ndarray:
-        if self.feature_version == "single_hand_v1":
+        if self.feature_version.startswith("single_hand"):
             # ASL letters are one-handed: use the largest (usually nearest/dominant) hand.
             hand = max(hands, key=lambda h: float(np.ptp(h[:, 0]) * np.ptp(h[:, 1])))
-            return single_hand_features(hand)
-        return two_hand_features(hands)
+            return self._features(hand)
+        return self._features(hands)
 
 
 MODELS: dict[str, LoadedModel] = {"asl": LoadedModel("asl_letters"), "isl": LoadedModel("isl_letters")}
@@ -92,8 +96,9 @@ class PredictResponse(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "models": {k: {"classes": m.classes, "model": m.meta["model"],
-                                          "feature_version": m.feature_version} for k, m in MODELS.items()}}
+    return {"status": "ok", "recordings": RECORDINGS_ENABLED,
+            "models": {k: {"classes": m.classes, "model": m.meta["model"],
+                           "feature_version": m.feature_version} for k, m in MODELS.items()}}
 
 
 @app.post("/api/predict", response_model=PredictResponse)
@@ -130,8 +135,14 @@ class RecordingRequest(BaseModel):
         return frames
 
 
+def _require_recordings():
+    if not RECORDINGS_ENABLED:
+        raise HTTPException(403, "Recording mode is turned off on this server.")
+
+
 @app.post("/api/recordings")
 def save_recording(req: RecordingRequest):
+    _require_recordings()
     if not req.consent:
         raise HTTPException(400, "consent is required to save recordings")
     if req.label not in MODELS[req.lang].classes:
@@ -149,6 +160,7 @@ def save_recording(req: RecordingRequest):
 
 @app.get("/api/recordings/summary")
 def recording_summary(lang: Lang, signer: str):
+    _require_recordings()
     if not SIGNER_RE.match(signer):
         raise HTTPException(400, "invalid signer code")
     counts = {c: 0 for c in MODELS[lang].classes}

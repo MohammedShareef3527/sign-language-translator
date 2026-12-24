@@ -1,11 +1,6 @@
-# Core ML / data pipeline (versions match the environment verified on 2026-11-14)
+# Full environment: web server + training / data pipeline (versions verified on 2026-11-14)
+-r requirements-server.txt
 mediapipe==0.10.14
 opencv-contrib-python==4.13.0.92  # mediapipe depends on the contrib build; do not also install opencv-python
-numpy==2.4.6
 pandas==3.0.3
-scikit-learn==1.9.0
-joblib==1.5.3
 matplotlib==3.11.2  # confusion-matrix plots
-# Web backend
-fastapi==0.163.0
-uvicorn==0.54.0
