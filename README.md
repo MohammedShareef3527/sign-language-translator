@@ -15,7 +15,8 @@ local Python backend, which runs the trained letter classifiers. Camera video ne
 | Translator web app | Working: camera, live landmarks, confidence, hold-to-accept smoothing, text editing, speech output, voice replies (Chrome/Edge), history. |
 | Personal calibration | Working: `/calibrate` records 8 frames per letter, stored only in this browser; the translator blends them with the shared model (toggle in the header). On the one unseen-signer set available (NITR) it lifted ASL accuracy from 35% to 98%. That is a small, optimistic proxy (see `docs/03-model-training.md`). |
 | Learning mode | Working: `/learn` has lessons that show one real dataset frame per letter, webcam practice with live feedback, a timed quiz (it can focus on weak letters), and progress tracking, all stored in this browser. The demonstrations have **not** been reviewed by a fluent signer; feedback is only as good as the recognizer. |
-| Recording mode (signer-independent test data) | Working: `/record` saves consented landmark frames; `python scripts/evaluate_recordings.py` scores them. |
+| Recording mode (signer-independent test data) | Working: `/record` saves consented landmark frames; `python scripts/evaluate_recordings.py` scores them. Recording is on locally and off in the Docker image (`SIGNA_RECORDINGS`); uploads are capped at 1 MB and disk use at 1 GB. |
+| Recording mode v2 (movement sequences) | Working: `/record/sequences` records timestamped landmark sequences (2 s held letters, 3 s for J/Z), with a replay review, quality checks shared with the server, and upload/disk limits. **Data collection only: there is no J/Z motion model yet** (see `docs/05-temporal-recordings.md`). |
 | Landing page | "Paper Sky": procedural WebGL sky + real-landmark hand (three.js, lazy-loaded, pauses off-screen, still frame for reduced motion, CSS fallback). |
 
 Real-world accuracy on new signers has **not** been measured yet — that needs the recording mode.
@@ -102,7 +103,7 @@ ml/              Features, augmentation, dataset loaders, training scripts, pers
 models/          Trained classifiers + MediaPipe hand_landmarker.task
 data/            Processed landmarks, attribution; external/ and recordings/ are git-ignored
 reports/         Training logs, metrics, confusion matrices
-docs/            Audit, dataset licensing, training report
+docs/            Audit, dataset licensing, training report, upgrade plan, temporal recording format
 legacy/          Original desktop scripts (archived)
 tests/           Backend tests
 ```

@@ -207,3 +207,22 @@ def test_delete_validates_its_inputs():
 def test_frontend_rules_match_backend():
     front = json.loads((Path(__file__).parents[1] / "frontend" / "src" / "lib" / "sequenceRules.json").read_text())
     assert front == client.get("/api/sequences/rules").json() == seq.RULES
+
+
+# ---------- loader for later training ----------
+
+def test_saved_sequences_load_and_resample(isolated_storage):
+    from ml.sequences import load_sequences, resample, summarize
+    f = frames(n=30, step=66.7, visible=lambda i: i != 7)  # ~15 fps with one missing frame
+    assert post(body(frames=f)).status_code == 200
+    assert post(body(label="A", signer="P02")).status_code == 200
+    recs = load_sequences("asl", root=isolated_storage / "sequences")
+    assert len(recs) == 2 and {r["signer"] for r in recs} == {"P01", "P02"}
+    j = next(r for r in recs if r["label"] == "J")
+    t, hands, present = resample(j, fps=30)
+    assert hands.shape == (len(t), 2, 21, 3) and present.shape == (len(t), 2)
+    assert len(t) == int(j["duration_ms"] // (1000 / 30)) + 1
+    assert present[:, 1].sum() == 0                       # one hand tracked for ASL
+    assert 0 < present[:, 0].mean() < 1                    # the missing frame stays missing (no invented pose)
+    s = summarize(recs)
+    assert s["sequences"] == 2 and s["signers"] == 2 and s["by_letter"] == {"A": 1, "J": 1}

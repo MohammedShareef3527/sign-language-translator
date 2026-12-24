@@ -38,7 +38,7 @@ release-to-repeat logic, and route-level code splitting.
    the confidence gate.
 
 ### Backend and security
-- With recordings enabled, `POST /api/recordings` is unauthenticated with no per-signer cap: anyone who can reach
+- *(Fixed 2026-12-25: upload size and disk caps added.)* With recordings enabled, `POST /api/recordings` is unauthenticated with no per-signer cap: anyone who can reach
   the server can fill its disk. Acceptable on `127.0.0.1`; the Docker image turns it off. Add a cap
   before any shared deployment.
 - No request-size limit or rate limit on `/api/predict` (it validates after parsing). Rely on the host or a
@@ -81,7 +81,7 @@ camera → MediaPipe (browser) → features.ts ─┬─> /api/predict (shared m
 | 1 | Personal calibration (ASL + ISL): guided capture, quality rating, per-letter redo/remove, before/after, local storage, translator toggle | **Done.** NITR proxy: 0.35 → 0.98 accuracy, macro recall 0.28 → 0.54. See `03-model-training.md`. |
 | 2 | Split-leakage check | **Done.** Modest effect, documented; no model change. |
 | 3 | Learning mode: lessons using real landmark poses, randomised quiz, webcam practice with instant feedback, score tracking | **Done.** `/learn`. Poses: medoid frame per letter (`scripts/export_lesson_poses.py`), not mirrored; left-handed toggle. Quiz is 20 s per letter, with hints and an optional bias towards weak letters. Calibration is deliberately off here, so it can't learn to accept a wrong shape. Still needs: signer review of the poses (fist letters such as A read poorly as a 2D skeleton), and motion demos for J/Z. |
-| 4 | Recording mode v2: capture motion sequences (for J/Z) and session IDs; a cap on file size | Next. Prerequisite for 5. |
+| 4 | Recording mode v2: capture motion sequences (for J/Z); upload and disk caps | **Done.** `/record/sequences`, format `signa.sequence/1`, server validation, 1 MB upload limit, disk caps also on v1 recordings. See `05-temporal-recordings.md`. No data recorded yet. |
 | 5 | J/Z motion recognition: trajectory baseline first; a GRU only if it beats the baseline on held-out signers | Blocked on data from 4 |
 | 6 | Confidence calibration (temperature scaling), evaluated on recordings | After recordings exist |
 | 7 | Word-level correction using the full probability vector (M/N/S/T, C/O confusions) | Planned |
