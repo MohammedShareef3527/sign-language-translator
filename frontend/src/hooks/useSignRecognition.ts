@@ -60,7 +60,9 @@ interface Options {
   /** Run the letter classifier (translator). Recording mode only needs landmarks. */
   classify?: boolean;
   onAccept?: (letter: string) => void;
-  onFrame?: (hands: Landmark[][]) => void;
+  /** Every processed frame, including ones with no hand. `t` is performance.now() for the frame;
+   *  `handedness` is MediaPipe's Left/Right label per hand (as MediaPipe reports it, unverified). */
+  onFrame?: (hands: Landmark[][], t: number, handedness: ("Left" | "Right")[]) => void;
   /** Adjust the shared model's probabilities for this frame before smoothing (personal calibration). */
   adjust?: (hands: Landmark[][], classes: string[], probs: number[]) => number[];
 }
@@ -159,7 +161,10 @@ export function useSignRecognition({ lang, classify = true, onAccept, onFrame, a
         fpsWindowStart = now;
       }
       if (canvasRef.current) drawHands(canvasRef.current, video, hands, STATUS_COLOR[statusRef.current]);
-      callbacks.current.onFrame?.(hands);
+      if (callbacks.current.onFrame) {
+        const handedness = (result.handedness ?? []).map((c) => (c[0]?.categoryName === "Left" ? "Left" : "Right") as "Left" | "Right");
+        callbacks.current.onFrame(hands, now, handedness);
+      }
       if (!classify) return;
 
       if (hands.length === 0) {

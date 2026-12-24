@@ -91,3 +91,41 @@ export function modelInfo(): Promise<Record<Lang, ModelInfo>> {
     });
   return modelInfoCache;
 }
+
+// ---------- Recording mode v2: temporal sequences ----------
+
+export interface SequenceSaved {
+  id: string;
+  frame_count: number;
+  duration_ms: number;
+  visible_frames: number;
+  longest_gap_ms: number;
+  kind: "static" | "motion";
+}
+
+async function detailOf(r: Response, fallback: string): Promise<string> {
+  const d = await r.json().then((j) => j.detail).catch(() => null);
+  return typeof d === "string" ? d : fallback;
+}
+
+export async function saveSequence(payload: unknown): Promise<SequenceSaved> {
+  let r: Response;
+  try {
+    r = await fetch("/api/sequences", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  } catch {
+    throw new ApiError("The recording service is not reachable.");
+  }
+  if (!r.ok) throw new ApiError(r.status === 413 ? "This recording is too large to upload. Record a shorter take." : await detailOf(r, `Not saved (error ${r.status}).`));
+  return r.json();
+}
+
+export async function sequenceSummary(lang: Lang, signer: string): Promise<{ counts: Record<string, number>; recent: Record<string, string[]> }> {
+  const r = await fetch(`/api/sequences/summary?lang=${lang}&signer=${encodeURIComponent(signer)}`);
+  if (!r.ok) throw new ApiError(await detailOf(r, "Could not load recording progress."));
+  return r.json();
+}
+
+export async function deleteSequence(lang: Lang, signer: string, id: string): Promise<void> {
+  const r = await fetch(`/api/sequences/${encodeURIComponent(id)}?lang=${lang}&signer=${encodeURIComponent(signer)}`, { method: "DELETE" });
+  if (!r.ok) throw new ApiError(await detailOf(r, "Could not delete the recording."));
+}
