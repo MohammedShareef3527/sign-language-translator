@@ -80,6 +80,66 @@ once signer-independent recordings exist: NITR is effectively a one-letter test 
 To try it: set `FEATURE_VERSION` in `ml/train_asl.py` / `ml/train_isl.py`. The backend loads any
 version listed in `ml.features.FEATURES`.
 
+## Experiment: does the random split leak near-duplicate frames? (2026-12-24)
+
+Each ASL-NOW frame's nearest neighbour is ~10× closer than a random pair of frames, which suggests burst
+capture. ASL-NOW has no signer or session IDs, so `python -m ml.experiments.asl_leakage` builds
+pseudo-sessions: frames of the same letter closer than *t* × the median random-pair distance are
+linked into one group. It then compares 5-fold CV with random folds to folds that keep each group
+together. Same model config as shipped (MLP, 5× augmentation).
+
+| Split | Groups (largest) | Accuracy | Macro F1 |
+|---|---|---|---|
+| Random (as in `train_asl.py`) | — | 0.970 ± 0.009 | 0.971 |
+| Grouped, t = 0.05 | 1991 (8) | 0.968 ± 0.010 | 0.970 |
+| Grouped, t = 0.10 | 1236 (41) | 0.954 ± 0.016 | 0.952 |
+| Grouped, t = 0.15 | 663 (66) | 0.869 ± 0.075 | 0.849 |
+
+Exact-burst duplicates barely matter. Holding out whole clusters of similar frames costs 2–10 points.
+At t = 0.15 a cluster can hold genuinely different poses, so that row partly measures unseen-pose
+variation rather than leakage. Conclusion: the published 97.8% is somewhat optimistic; a fair
+in-dataset figure is roughly 0.87–0.97. The real problem is the gap to new signers (0.35 on NITR),
+which leakage does not explain. No model change follows from this. Future training on recordings
+must split by signer (recordings carry signer codes, so this is straightforward).
+
+## Personal calibration (2026-12-24) — adopted, opt-in per user
+
+The shared models fail on new signers (ASL: 35% on NITR). Instead of retraining, a user can record
+8 frames per letter on the `/calibrate` page. In the browser, these samples are combined with the
+shared model: the user's nearest samples per letter give Gaussian-kernel evidence, merged by
+weighted product with the model's probabilities (`ml/personalize.py` has the full method;
+`frontend/src/lib/personalize.ts` is an exact port, checked by parity tests). Samples stay in the
+browser's localStorage. Nothing is trained or uploaded.
+
+Evaluation: `python -m ml.experiments.calibration_nitr`. NITR is the only data in the project from a
+signer the model never saw. For each letter with more than *k* frames, *k* frames are calibration
+samples and the rest are the test set. 30 random draws; same test frames before and after.
+
+| NITR, k = 3 (6 letters calibrated) | Shared model | + calibration (w = 0.7) |
+|---|---|---|
+| Accuracy | 0.352 | **0.985** |
+| Macro recall over the 7 present letters | 0.279 | **0.541** |
+| Accepted by the app's 0.8 gate and correct | 0.116 | **0.974** |
+| Accepted by the 0.8 gate and wrong | 0.040 | 0.003 |
+
+How the method was chosen, and why these numbers are optimistic:
+- A first design mixed probabilities linearly and let calibration move probability only between
+  calibrated letters. It did nothing on NITR (accuracy 0.352 → 0.348), because the model's errors go
+  to letters this signer never calibrated (C is read as O 223 times, as Q 71 times). Capping
+  each letter's distance and giving uncalibrated letters a neutral distance fixed this.
+- A linear-distance softmax gave the right letter but flat probabilities (few frames passed the
+  0.8 gate). A Gaussian kernel fixed that. `d0` = 4 and `w` = 0.7 were picked on this same
+  data from a 3×3×3 grid. `w` = 0.9 scored higher on macro recall (0.705) but was not chosen, to
+  avoid fitting one signer.
+- Parameters were tuned on the test signer, calibration and test frames come from one photo session,
+  and accuracy is dominated by C. Expect lower numbers in real use, and re-run the comparison with
+  recordings from several people (ideally calibrate in one session and test in another).
+- With k = 10 only C, G and S have enough frames to be calibrated, so macro recall drops (0.40): the
+  uncalibrated letters are no better than before. Calibrating all letters matters.
+
+The `/calibrate` page also shows each user their own before/after on their samples (leave-one-out),
+plus a per-letter quality rating that flags letters whose samples look like another letter.
+
 ## Not yet supported
 
 - J and Z are motion letters. The models classify them from a single frame (a snapshot of the motion).

@@ -1,0 +1,172 @@
+{
+  "letters": {
+    "B": 1,
+    "C": 438,
+    "E": 4,
+    "G": 19,
+    "J": 6,
+    "S": 13,
+    "Z": 4
+  },
+  "defaults": {
+    "k": 3,
+    "w": 0.7,
+    "d0": 4.0,
+    "far": 4.0
+  },
+  "results": [
+    {
+      "shots": 3,
+      "w": 0.5,
+      "calibrated_letters": 6.0,
+      "before": {
+        "accuracy": 0.3517487508922199,
+        "macro_recall": 0.27897646414887795,
+        "accepted_correct": 0.11598857958600998,
+        "accepted_wrong": 0.040114204139900085
+      },
+      "after": {
+        "accuracy": 0.9815845824411136,
+        "macro_recall": 0.4224603174603176,
+        "accepted_correct": 0.9612419700214133,
+        "accepted_wrong": 0.0039257673090649535
+      }
+    },
+    {
+      "shots": 3,
+      "w": 0.7,
+      "calibrated_letters": 6.0,
+      "before": {
+        "accuracy": 0.3517487508922199,
+        "macro_recall": 0.27897646414887795,
+        "accepted_correct": 0.11598857958600998,
+        "accepted_wrong": 0.040114204139900085
+      },
+      "after": {
+        "accuracy": 0.9850820842255531,
+        "macro_recall": 0.5414285714285715,
+        "accepted_correct": 0.9740899357601713,
+        "accepted_wrong": 0.003426124197002142
+      }
+    },
+    {
+      "shots": 3,
+      "w": 0.9,
+      "calibrated_letters": 6.0,
+      "before": {
+        "accuracy": 0.3517487508922199,
+        "macro_recall": 0.27897646414887795,
+        "accepted_correct": 0.11598857958600998,
+        "accepted_wrong": 0.040114204139900085
+      },
+      "after": {
+        "accuracy": 0.9882940756602426,
+        "macro_recall": 0.7048214285714286,
+        "accepted_correct": 0.9704496788008564,
+        "accepted_wrong": 0.0032833690221270528
+      }
+    },
+    {
+      "shots": 5,
+      "w": 0.5,
+      "calibrated_letters": 4.0,
+      "before": {
+        "accuracy": 0.3455913978494623,
+        "macro_recall": 0.2831976324016905,
+        "accepted_correct": 0.11060931899641575,
+        "accepted_wrong": 0.04781362007168459
+      },
+      "after": {
+        "accuracy": 0.9737634408602148,
+        "macro_recall": 0.5192447879844779,
+        "accepted_correct": 0.9336917562724013,
+        "accepted_wrong": 0.012544802867383515
+      }
+    },
+    {
+      "shots": 5,
+      "w": 0.7,
+      "calibrated_letters": 4.0,
+      "before": {
+        "accuracy": 0.3455913978494623,
+        "macro_recall": 0.2831976324016905,
+        "accepted_correct": 0.11060931899641575,
+        "accepted_wrong": 0.04781362007168459
+      },
+      "after": {
+        "accuracy": 0.9751254480286738,
+        "macro_recall": 0.5407943315894488,
+        "accepted_correct": 0.963010752688172,
+        "accepted_wrong": 0.011971326164874552
+      }
+    },
+    {
+      "shots": 5,
+      "w": 0.9,
+      "calibrated_letters": 4.0,
+      "before": {
+        "accuracy": 0.3455913978494623,
+        "macro_recall": 0.2831976324016905,
+        "accepted_correct": 0.11060931899641575,
+        "accepted_wrong": 0.04781362007168459
+      },
+      "after": {
+        "accuracy": 0.9751971326164874,
+        "macro_recall": 0.5400400229375816,
+        "accepted_correct": 0.9555555555555555,
+        "accepted_wrong": 0.011326164874551969
+      }
+    },
+    {
+      "shots": 10,
+      "w": 0.5,
+      "calibrated_letters": 3.0,
+      "before": {
+        "accuracy": 0.33062271062271076,
+        "macro_recall": 0.2771324729268655,
+        "accepted_correct": 0.09516483516483518,
+        "accepted_wrong": 0.047326007326007336
+      },
+      "after": {
+        "accuracy": 0.962930402930403,
+        "macro_recall": 0.3934727785195074,
+        "accepted_correct": 0.9297435897435897,
+        "accepted_wrong": 0.012014652014652018
+      }
+    },
+    {
+      "shots": 10,
+      "w": 0.7,
+      "calibrated_letters": 3.0,
+      "before": {
+        "accuracy": 0.33062271062271076,
+        "macro_recall": 0.2771324729268655,
+        "accepted_correct": 0.09516483516483518,
+        "accepted_wrong": 0.047326007326007336
+      },
+      "after": {
+        "accuracy": 0.9641758241758241,
+        "macro_recall": 0.39681427087969146,
+        "accepted_correct": 0.9542857142857142,
+        "accepted_wrong": 0.011941391941391944
+      }
+    },
+    {
+      "shots": 10,
+      "w": 0.9,
+      "calibrated_letters": 3.0,
+      "before": {
+        "accuracy": 0.33062271062271076,
+        "macro_recall": 0.2771324729268655,
+        "accepted_correct": 0.09516483516483518,
+        "accepted_wrong": 0.047326007326007336
+      },
+      "after": {
+        "accuracy": 0.9643223443223443,
+        "macro_recall": 0.39841269841269844,
+        "accepted_correct": 0.9508424908424907,
+        "accepted_wrong": 0.011721611721611725
+      }
+    }
+  ]
+}

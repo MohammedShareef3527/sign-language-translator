@@ -1,0 +1,42 @@
+{
+  "n": 2122,
+  "median_random_pair_distance": 3.9290623664855957,
+  "runs": [
+    {
+      "acc_mean": 0.9684328523862374,
+      "acc_std": 0.009821024625521063,
+      "f1_mean": 0.969819839073731,
+      "f1_std": 0.010099371940620086,
+      "link_threshold_fraction": 0.05,
+      "n_groups": 1991,
+      "largest_group": 8,
+      "singletons": 1891
+    },
+    {
+      "acc_mean": 0.9538155771160047,
+      "acc_std": 0.01565947580227945,
+      "f1_mean": 0.9524639179003629,
+      "f1_std": 0.01536935029640816,
+      "link_threshold_fraction": 0.1,
+      "n_groups": 1236,
+      "largest_group": 41,
+      "singletons": 980
+    },
+    {
+      "acc_mean": 0.8686779728192082,
+      "acc_std": 0.07505434247906671,
+      "f1_mean": 0.8494044872776672,
+      "f1_std": 0.0637419444403858,
+      "link_threshold_fraction": 0.15,
+      "n_groups": 663,
+      "largest_group": 66,
+      "singletons": 495
+    }
+  ],
+  "random_split": {
+    "acc_mean": 0.9703107658157603,
+    "acc_std": 0.009023601624117332,
+    "f1_mean": 0.971048174953704,
+    "f1_std": 0.00872290989628572
+  }
+}

@@ -61,9 +61,11 @@ interface Options {
   classify?: boolean;
   onAccept?: (letter: string) => void;
   onFrame?: (hands: Landmark[][]) => void;
+  /** Adjust the shared model's probabilities for this frame before smoothing (personal calibration). */
+  adjust?: (hands: Landmark[][], classes: string[], probs: number[]) => number[];
 }
 
-export function useSignRecognition({ lang, classify = true, onAccept, onFrame }: Options) {
+export function useSignRecognition({ lang, classify = true, onAccept, onFrame, adjust }: Options) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [phase, setPhase] = useState<CameraPhase>("idle");
@@ -76,8 +78,8 @@ export function useSignRecognition({ lang, classify = true, onAccept, onFrame }:
   const langRef = useRef(lang);
   const recognizer = useRef(new Recognizer());
   const statusRef = useRef<RecognizerState["status"]>("nohand");
-  const callbacks = useRef({ onAccept, onFrame });
-  callbacks.current = { onAccept, onFrame };
+  const callbacks = useRef({ onAccept, onFrame, adjust });
+  callbacks.current = { onAccept, onFrame, adjust };
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
 
@@ -175,7 +177,9 @@ export function useSignRecognition({ lang, classify = true, onAccept, onFrame }:
           lastRoundTrip = Math.round(performance.now() - t0);
           setServiceError(null);
           if (sentLang !== langRef.current) return; // language switched mid-request
-          const s = recognizer.current.update(p.classes, p.probs, performance.now());
+          const fix = callbacks.current.adjust;
+          const probs = fix ? fix(hands, p.classes, p.probs) : p.probs;
+          const s = recognizer.current.update(p.classes, probs, performance.now());
           statusRef.current = s.status;
           setRec(s);
           if (s.accepted) callbacks.current.onAccept?.(s.accepted);

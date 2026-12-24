@@ -13,10 +13,12 @@ local Python backend, which runs the trained letter classifiers. Camera video ne
 | ASL letters model | Trained (MLP). 97.8% on held-out ASL-NOW test frames; **35% on a different signer/camera** (see `docs/03-model-training.md`). |
 | ISL letters model | Trained (logistic regression). 97.2% ± 1.8 in 5-fold CV — optimistic, same 4 signers across folds. |
 | Translator web app | Working: camera, live landmarks, confidence, hold-to-accept smoothing, text editing, speech output, voice replies (Chrome/Edge), history. |
+| Personal calibration | Working: `/calibrate` records 8 frames per letter, stored only in this browser; the translator blends them with the shared model (toggle in the header). On the one unseen-signer set available (NITR) it lifted ASL accuracy from 35% to 98%. That is a small, optimistic proxy (see `docs/03-model-training.md`). |
 | Recording mode (signer-independent test data) | Working: `/record` saves consented landmark frames; `python scripts/evaluate_recordings.py` scores them. |
 | Landing page | "Paper Sky": procedural WebGL sky + real-landmark hand (three.js, lazy-loaded, pauses off-screen, still frame for reduced motion, CSS fallback). |
 
 Real-world accuracy on new signers has **not** been measured yet — that needs the recording mode.
+The full audit and upgrade plan is in `docs/04-upgrade-audit.md`.
 
 ## Run it
 
@@ -74,7 +76,9 @@ only for a private deployment with a persistent volume at `/app/data/recordings`
    ASL tracks 1 hand (≈50 ms/frame on an Intel UHD laptop GPU); ISL tracks 2 (≈100 ms/frame).
 2. `POST /api/predict` → the backend converts points to wrist-relative, palm-scaled features
    (`ml/features.py`, identical to training) and returns class probabilities.
-3. The browser smooths probabilities over time (`frontend/src/lib/recognizer.ts`). A letter is
+3. If the user has calibrated, their own samples are blended with the model's probabilities in the browser
+   (`frontend/src/lib/personalize.ts`, an exact port of `ml/personalize.py`).
+4. The browser smooths probabilities over time (`frontend/src/lib/recognizer.ts`). A letter is
    added only after it stays ≥ 80% confident for 0.8 s; repeating a letter requires relaxing the
    hand in between. Lower-confidence guesses are shown as "Unsure" and never added.
 
@@ -93,7 +97,7 @@ ISL source images must be downloaded manually first — see `docs/02-datasets.md
 ```
 backend/         FastAPI app (prediction API, recordings API, serves the built frontend)
 frontend/        React + Vite + TypeScript web app
-ml/              Features, augmentation, dataset loaders, training scripts
+ml/              Features, augmentation, dataset loaders, training scripts, personal calibration, experiments/
 models/          Trained classifiers + MediaPipe hand_landmarker.task
 data/            Processed landmarks, attribution; external/ and recordings/ are git-ignored
 reports/         Training logs, metrics, confusion matrices

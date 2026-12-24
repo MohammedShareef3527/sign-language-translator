@@ -8,6 +8,7 @@ import { Composer } from "../components/Composer";
 import { VoiceReply } from "../components/VoiceReply";
 import { HistoryDrawer } from "../components/HistoryDrawer";
 import { useSignRecognition } from "../hooks/useSignRecognition";
+import { usePersonalization } from "../hooks/usePersonalization";
 import type { Lang } from "../lib/api";
 import { loadHistory, newItem, saveHistory, type HistoryItem } from "../lib/history";
 import { speak } from "../lib/speech";
@@ -47,7 +48,8 @@ export default function Translate() {
     window.setTimeout(() => setFlash(false), 450);
   }, []);
 
-  const { videoRef, canvasRef, phase, error, serviceError, rec, stats, start } = useSignRecognition({ lang, onAccept });
+  const personal = usePersonalization(lang);
+  const { videoRef, canvasRef, phase, error, serviceError, rec, stats, start } = useSignRecognition({ lang, onAccept, adjust: personal.adjust });
 
   useEffect(() => {
     try {
@@ -100,6 +102,17 @@ export default function Translate() {
           <button aria-pressed={lang === "isl"} onClick={() => setLang("isl")} title="Indian Sign Language">ISL</button>
         </div>
         <div className="tr-actions">
+          {personal.letters > 0 && !personal.unsupported && (
+            <button
+              className="chip-toggle"
+              aria-pressed={personal.enabled}
+              onClick={() => personal.setEnabled(!personal.enabled)}
+              title={`Personal calibration: ${personal.letters} letters. Click to turn ${personal.enabled ? "off" : "on"}.`}
+            >
+              Personal {personal.enabled ? "on" : "off"}
+            </button>
+          )}
+          <Link to="/calibrate" className="btn btn-ghost">Calibrate</Link>
           <Link to="/record" className="btn btn-ghost">Record <span className="long">test data</span></Link>
           <button className="btn btn-ghost" onClick={() => setHistoryOpen(true)}>
             History{history.length > 0 && <span style={{ color: "var(--night-muted)" }}>· {history.length}</span>}

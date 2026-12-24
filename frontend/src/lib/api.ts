@@ -68,3 +68,26 @@ export async function recordingSummary(lang: Lang, signer: string): Promise<Reco
   }
   return (await r.json()).counts;
 }
+
+export interface ModelInfo {
+  classes: string[];
+  model: string;
+  feature_version: string;
+}
+
+let modelInfoCache: Promise<Record<Lang, ModelInfo>> | null = null;
+
+/** Classes and feature version of each served model (cached; retried after a failure). */
+export function modelInfo(): Promise<Record<Lang, ModelInfo>> {
+  modelInfoCache ??= fetch("/api/health")
+    .then((r) => {
+      if (!r.ok) throw new ApiError("Recognition service is not reachable.");
+      return r.json();
+    })
+    .then((j) => j.models as Record<Lang, ModelInfo>)
+    .catch((e) => {
+      modelInfoCache = null;
+      throw e instanceof ApiError ? e : new ApiError("Recognition service is not reachable.");
+    });
+  return modelInfoCache;
+}
