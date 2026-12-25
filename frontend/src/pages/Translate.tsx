@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Link } from "react-router-dom";
 import { Logo } from "../components/Logo";
@@ -12,6 +12,11 @@ import { usePersonalization } from "../hooks/usePersonalization";
 import type { Lang } from "../lib/api";
 import { loadHistory, newItem, saveHistory, type HistoryItem } from "../lib/history";
 import { speak } from "../lib/speech";
+import type { Guess } from "../lib/recognizer";
+import { LEXICON } from "../lib/lexicon";
+import { WordSuggester, currentWord, type LetterEvidence } from "../lib/wordSuggest";
+
+const suggester = new WordSuggester(LEXICON);
 
 const LOCALE: Record<Lang, string> = { asl: "en-US", isl: "en-IN" };
 
@@ -25,7 +30,11 @@ function readLang(): Lang {
 
 export default function Translate() {
   const [lang, setLang] = useState<Lang>(readLang);
-  const [text, setText] = useState("");
+  // The text and, per character, the probabilities its letter was accepted with (null for spaces
+  // and restored text). Word suggestions read the evidence; they never change the text by themselves.
+  const [doc, setDoc] = useState<{ text: string; ev: LetterEvidence[] }>({ text: "", ev: [] });
+  const text = doc.text;
+  const setText = useCallback((t: string) => setDoc({ text: t, ev: t.split("").map(() => null) }), []);
   const [history, setHistory] = useState<HistoryItem[]>(loadHistory);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -40,8 +49,8 @@ export default function Translate() {
     toastTimer.current = window.setTimeout(() => setToast(null), 1800);
   }, []);
 
-  const onAccept = useCallback((letter: string) => {
-    setText((t) => t + letter);
+  const onAccept = useCallback((letter: string, ranked: Guess[]) => {
+    setDoc((d) => ({ text: d.text + letter, ev: [...d.ev, ranked] }));
     setPulseKey((k) => k + 1);
     setAnnounce(`Added ${letter}`);
     setFlash(true);
@@ -60,12 +69,25 @@ export default function Translate() {
   }, [lang]);
   useEffect(() => saveHistory(history), [history]);
 
-  const addSpace = useCallback(() => setText((t) => (t && !t.endsWith(" ") ? t + " " : t)), []);
-  const del = useCallback(() => setText((t) => t.slice(0, -1)), []);
+  const addSpace = useCallback(() => setDoc((d) => (d.text && !d.text.endsWith(" ") ? { text: d.text + " ", ev: [...d.ev, null] } : d)), []);
+  const del = useCallback(() => setDoc((d) => ({ text: d.text.slice(0, -1), ev: d.ev.slice(0, -1) })), []);
   const clear = useCallback(() => {
     if (text.trim()) setHistory((h) => [newItem(text.trim(), lang), ...h]);
     setText("");
-  }, [text, lang]);
+  }, [text, lang, setText]);
+
+  const suggestions = useMemo(() => {
+    const { word, start } = currentWord(doc.text);
+    return suggester.suggest(word, doc.ev.slice(start)).map((s) => s.word);
+  }, [doc]);
+  const applySuggestion = useCallback((word: string) => {
+    setDoc((d) => {
+      const { start } = currentWord(d.text);
+      // The replaced letters keep their evidence, so the user can switch to another suggestion.
+      return { text: d.text.slice(0, start) + word, ev: d.ev };
+    });
+    setAnnounce(`Replaced with ${word}`);
+  }, []);
   const doSpeak = useCallback((t: string) => {
     if (!speak(t, LOCALE[lang])) showToast("Speech output isn’t available in this browser");
   }, [lang, showToast]);
@@ -133,6 +155,8 @@ export default function Translate() {
           <LetterCard rec={rec} pulseKey={pulseKey} />
           <Composer
             text={text}
+            suggestions={suggestions}
+            onSuggestion={applySuggestion}
             langLabel={lang === "asl" ? "American Sign Language" : "Indian Sign Language"}
             onSpace={addSpace}
             onDelete={del}

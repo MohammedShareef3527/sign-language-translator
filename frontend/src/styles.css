@@ -234,3 +234,9 @@ button { font: inherit; }
 @media (max-width: 700px) {
   .rec-meter { grid-template-columns: 80px 1fr 60px; }
 }
+
+/* Word suggestions (Composer) */
+.suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 12px; }
+.suggest-label { font-size: 13px; color: var(--night-muted); }
+.suggest-btn { min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--night-line); background: transparent; color: var(--night-text); font-weight: 700; letter-spacing: .04em; cursor: pointer; }
+.suggest-btn:hover, .suggest-btn:focus-visible { border-color: rgba(61,220,151,.6); color: var(--ok); }

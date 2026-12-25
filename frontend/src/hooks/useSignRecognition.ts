@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, predict, type Lang } from "../lib/api";
 import type { HandLandmarker } from "@mediapipe/tasks-vision";
 import { HAND_CONNECTIONS, loadHandLandmarker, type Landmark } from "../lib/handTracker";
-import { Recognizer, type RecognizerState } from "../lib/recognizer";
+import { Recognizer, type Guess, type RecognizerState } from "../lib/recognizer";
 
 export type CameraPhase = "idle" | "loading" | "running" | "denied" | "nocamera" | "error";
 
@@ -59,7 +59,8 @@ interface Options {
   lang: Lang;
   /** Run the letter classifier (translator). Recording mode only needs landmarks. */
   classify?: boolean;
-  onAccept?: (letter: string) => void;
+  /** `ranked`: the smoothed probabilities of every class when the letter was accepted. */
+  onAccept?: (letter: string, ranked: Guess[]) => void;
   /** Every processed frame, including ones with no hand. `t` is performance.now() for the frame;
    *  `handedness` is MediaPipe's Left/Right label per hand (as MediaPipe reports it, unverified). */
   onFrame?: (hands: Landmark[][], t: number, handedness: ("Left" | "Right")[]) => void;
@@ -187,7 +188,7 @@ export function useSignRecognition({ lang, classify = true, onAccept, onFrame, a
           const s = recognizer.current.update(p.classes, probs, performance.now());
           statusRef.current = s.status;
           setRec(s);
-          if (s.accepted) callbacks.current.onAccept?.(s.accepted);
+          if (s.accepted) callbacks.current.onAccept?.(s.accepted, s.ranked);
         })
         .catch((e) => {
           retryAt = performance.now() + 1500; // back off instead of retrying every frame

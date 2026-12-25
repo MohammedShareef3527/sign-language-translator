@@ -3,6 +3,9 @@ import { canSpeak } from "../lib/speech";
 
 interface Props {
   text: string;
+  /** Dictionary words the model also found plausible for the word being signed (tap to use). */
+  suggestions?: string[];
+  onSuggestion?: (word: string) => void;
   langLabel: string;
   onSpace: () => void;
   onDelete: () => void;
@@ -11,7 +14,7 @@ interface Props {
   onCopy: () => void;
 }
 
-export function Composer({ text, langLabel, onSpace, onDelete, onClear, onSpeak, onCopy }: Props) {
+export function Composer({ text, suggestions = [], onSuggestion, langLabel, onSpace, onDelete, onClear, onSpeak, onCopy }: Props) {
   const empty = text.length === 0;
   return (
     <div className="card">
@@ -38,6 +41,14 @@ export function Composer({ text, langLabel, onSpace, onDelete, onClear, onSpeak,
         <span className="caret" aria-hidden="true" />
       </div>
       <span className="sr-only">Current text: {text || "empty"}</span>
+      {suggestions.length > 0 && onSuggestion && (
+        <div className="suggest" role="group" aria-label="Did you mean">
+          <span className="suggest-label">Did you mean</span>
+          {suggestions.map((w) => (
+            <button key={w} className="suggest-btn" onClick={() => onSuggestion(w)}>{w}</button>
+          ))}
+        </div>
+      )}
       <div className="grid3">
         <button className="btn btn-ghost" onClick={onSpace} disabled={empty || text.endsWith(" ")}>Space</button>
         <button className="btn btn-ghost" onClick={onDelete} disabled={empty}>Delete</button>

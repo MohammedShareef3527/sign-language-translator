@@ -84,7 +84,7 @@ camera → MediaPipe (browser) → features.ts ─┬─> /api/predict (shared m
 | 4 | Recording mode v2: capture motion sequences (for J/Z); upload and disk caps | **Done.** `/record/sequences`, format `signa.sequence/1`, server validation, 1 MB upload limit, disk caps also on v1 recordings. See `05-temporal-recordings.md`. No data recorded yet. |
 | 5 | J/Z motion recognition: trajectory baseline first; a GRU only if it beats the baseline on held-out signers | Blocked on data from 4 |
 | 6 | Confidence calibration (temperature scaling), evaluated on recordings | After recordings exist |
-| 7 | Word-level correction using the full probability vector (M/N/S/T, C/O confusions) | Planned |
+| 7 | Word-level correction using the full probability vector (M/N/S/T, C/O confusions) | **Done** (2026-12-25) as suggestions only: each accepted letter keeps its smoothed probabilities, and up to 3 same-length dictionary words (547 common words) whose every letter the model found plausible are offered under "Did you mean". The text never changes by itself. **Benefit not measured**: there is no word-level test data; the recordings would be the place to measure it. |
 | 8 | In-browser inference + static deployment | **Done** (2026-12-25). Exported JSON models, TypeScript forward pass with parity tests, server fallback, `npm run build` gives a static site. The backend is now needed only for recordings. Not yet tried on a real static host. |
 | 9 | Push branch, open PR, see CI run; verify the Docker build on a machine with Docker | Needs the owner's go-ahead (push) and Docker |
 
