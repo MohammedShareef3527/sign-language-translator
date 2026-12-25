@@ -46,7 +46,7 @@ release-to-repeat logic, and route-level code splitting.
 - The Dockerfile passes `--forwarded-allow-ips='*'`. That is safe only behind a proxy; the app does not use client IPs, so the impact is low.
 
 ### Frontend
-- Every frame costs an HTTP round trip to the backend. That's fine locally, but on a hosted deployment latency rises and the server must run Python.
+- *(Fixed 2026-12-25: classification runs in the browser.)* Every frame cost an HTTP round trip to the backend.
 - Build warning: a chunk over 500 kB (the MediaPipe vision bundle, already only loaded by the camera pages).
 - Minor: `Translate.tsx` flash timeout is not cleared on unmount.
 
@@ -85,7 +85,7 @@ camera → MediaPipe (browser) → features.ts ─┬─> /api/predict (shared m
 | 5 | J/Z motion recognition: trajectory baseline first; a GRU only if it beats the baseline on held-out signers | Blocked on data from 4 |
 | 6 | Confidence calibration (temperature scaling), evaluated on recordings | After recordings exist |
 | 7 | Word-level correction using the full probability vector (M/N/S/T, C/O confusions) | Planned |
-| 8 | In-browser inference + static deployment | Planned |
+| 8 | In-browser inference + static deployment | **Done** (2026-12-25). Exported JSON models, TypeScript forward pass with parity tests, server fallback, `npm run build` gives a static site. The backend is now needed only for recordings. Not yet tried on a real static host. |
 | 9 | Push branch, open PR, see CI run; verify the Docker build on a machine with Docker | Needs the owner's go-ahead (push) and Docker |
 
 ### What needs people, not code

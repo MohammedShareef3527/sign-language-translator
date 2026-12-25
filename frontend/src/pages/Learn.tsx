@@ -238,7 +238,7 @@ export default function LearnPage() {
       </header>
 
       {cam.serviceError && cam.phase === "running" && (
-        <div className="banner" role="alert"><span>{cam.serviceError} Start the backend (see README) for feedback.</span></div>
+        <div className="banner" role="alert"><span>{cam.serviceError} Practice feedback resumes once the model loads.</span></div>
       )}
 
       <main className="tr-main">

@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// In development the Python backend runs on :8000; Vite proxies API and model requests to it.
+// Translation runs entirely in the browser. The Python backend (:8000) is only needed for recording
+// mode and the /api/predict fallback; Vite proxies /api to it in development.
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -9,7 +10,6 @@ export default defineConfig({
     host: "127.0.0.1",
     proxy: {
       "/api": "http://127.0.0.1:8000",
-      "/models": "http://127.0.0.1:8000",
     },
   },
 });

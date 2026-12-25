@@ -3,8 +3,10 @@
 Real-time fingerspelling recognition (letters A–Z) for **ASL** (American Sign Language) and
 **ISL** (Indian Sign Language) from a webcam, as a web app.
 
-Hand tracking (MediaPipe) runs **in the browser**; only hand-point coordinates are sent to the
-local Python backend, which runs the trained letter classifiers. Camera video never leaves the browser.
+Hand tracking (MediaPipe) **and** the letter classifiers run **in the browser**: translation, calibration
+and Learning mode work as a static site with no server, and camera video never leaves the browser.
+The Python backend is needed only for recording mode (test data), and as a fallback for
+classification if the exported model files can't be loaded.
 
 ## Status
 
@@ -17,6 +19,7 @@ local Python backend, which runs the trained letter classifiers. Camera video ne
 | Learning mode | Working: `/learn` has lessons that show one real dataset frame per letter, webcam practice with live feedback, a timed quiz (it can focus on weak letters), and progress tracking, all stored in this browser. The demonstrations have **not** been reviewed by a fluent signer; feedback is only as good as the recognizer. |
 | Recording mode (signer-independent test data) | Working: `/record` saves consented landmark frames; `python scripts/evaluate_recordings.py` scores them. Recording is on locally and off in the Docker image (`SIGNA_RECORDINGS`); uploads are capped at 1 MB and disk use at 1 GB. |
 | Recording mode v2 (movement sequences) | Working: `/record/sequences` records timestamped landmark sequences (2 s held letters, 3 s for J/Z), with a replay review, quality checks shared with the server, and upload/disk limits. **Data collection only: there is no J/Z motion model yet** (see `docs/05-temporal-recordings.md`). |
+| In-browser inference | Working: the same trained models, exported to JSON (`scripts/export_browser_models.py`) and checked against scikit-learn (max probability difference 2.5e-6 on 1,000+ real frames). |
 | Landing page | "Paper Sky": procedural WebGL sky + real-landmark hand (three.js, lazy-loaded, pauses off-screen, still frame for reduced motion, CSS fallback). |
 
 Real-world accuracy on new signers has **not** been measured yet — that needs the recording mode.
@@ -38,6 +41,9 @@ cd frontend && npm install && npm run build && cd ..
 
 Open http://127.0.0.1:8000, choose **Start translating**, allow the camera.
 
+Without Python: `cd frontend && npm install && npm run dev` (or `npm run build && npm run preview`)
+gives the translator, calibration and Learning mode. Recording mode then reports that its service is unavailable.
+
 ### Development (hot reload)
 
 ```bash
@@ -50,7 +56,7 @@ cd frontend && npm run dev                                               # termi
 ```bash
 .venv\Scripts\pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest tests -q        # backend API + features
-cd frontend && npm test                         # recognition smoothing logic
+cd frontend && npm test                         # smoothing, features, classifier and calibration parity
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) runs both test suites and the frontend build on every
@@ -72,12 +78,22 @@ provide. Recording mode is **off** in the container (`SIGNA_RECORDINGS=off`): a 
 not accept files from anyone, and container disks are wiped on redeploy. Set `SIGNA_RECORDINGS=on`
 only for a private deployment with a persistent volume at `/app/data/recordings`.
 
+### Static hosting (no server)
+
+`cd frontend && npm run build` writes a self-contained site to `frontend/dist/`: the app, MediaPipe's WASM,
+`models/hand_landmarker.task` and the exported classifiers (about 9 MB in all, mostly the hand model).
+Any static host works (Netlify, Vercel, GitHub Pages, S3, ...) if it serves it over `https://` and
+sends unknown paths to `index.html` (the app uses client-side routes such as `/translate`).
+Recording mode is not available on a static host.
+
 ## How recognition works
 
 1. MediaPipe Hand Landmarker (browser, GPU when available) → 21 points per hand.
    ASL tracks 1 hand (≈50 ms/frame on an Intel UHD laptop GPU); ISL tracks 2 (≈100 ms/frame).
-2. `POST /api/predict` → the backend converts points to wrist-relative, palm-scaled features
-   (`ml/features.py`, identical to training) and returns class probabilities.
+2. The browser converts points to wrist-relative, palm-scaled features (`frontend/src/lib/features.ts`,
+   a tested port of `ml/features.py`) and runs the exported classifier (`frontend/src/lib/classifier.ts`)
+   for class probabilities. If the exported model can't be loaded it sends the points to `POST /api/predict`,
+   which runs the original scikit-learn model.
 3. If the user has calibrated, their own samples are blended with the model's probabilities in the browser
    (`frontend/src/lib/personalize.ts`, an exact port of `ml/personalize.py`).
 4. The browser smooths probabilities over time (`frontend/src/lib/recognizer.ts`). A letter is
@@ -92,7 +108,8 @@ python -m ml.train_asl                                  # -> models/asl_letters,
 python -m ml.train_isl                                  # -> models/isl_letters, reports/isl_letters
 ```
 
-ISL source images must be downloaded manually first — see `docs/02-datasets.md` and `data/ATTRIBUTION.md`.
+After retraining, export the models for the browser: `python scripts/export_browser_models.py`
+(a test fails until you do). ISL source images must be downloaded manually first — see `docs/02-datasets.md` and `data/ATTRIBUTION.md`.
 
 ## Project layout
 
@@ -105,5 +122,5 @@ data/            Processed landmarks, attribution; external/ and recordings/ are
 reports/         Training logs, metrics, confusion matrices
 docs/            Audit, dataset licensing, training report, upgrade plan, temporal recording format
 legacy/          Original desktop scripts (archived)
-tests/           Backend tests
+tests/           Backend tests, parity fixtures for the browser code
 ```

@@ -195,7 +195,7 @@ export default function CalibratePage() {
       )}
       {!info && (
         <div className="banner" role="status">
-          <span>Waiting for the recognition service… Start the backend (see README) to calibrate.</span>
+          <span>Loading the letter model… If this does not go away, check your connection and reload the page.</span>
         </div>
       )}
 

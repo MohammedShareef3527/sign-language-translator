@@ -123,7 +123,7 @@ export default function Translate() {
 
       {serviceError && phase === "running" && (
         <div className="banner" role="alert">
-          <span>{serviceError} Start the backend (see README), then signing will resume automatically.</span>
+          <span>{serviceError} Signing resumes automatically once the model loads.</span>
         </div>
       )}
 

@@ -1,4 +1,5 @@
 import type { Landmark } from "./handTracker";
+import { Classifier, type ClassifierDoc } from "./classifier";
 
 export type Lang = "asl" | "isl";
 
@@ -7,7 +8,9 @@ export interface Prediction {
   probs: number[];
   label: string;
   confidence: number;
-  server_ms: number;
+  /** Time spent classifying: in this browser, or on the server (server_ms) for the fallback. */
+  ms: number;
+  source: "browser" | "server";
 }
 
 export class ApiError extends Error {}
@@ -34,8 +37,56 @@ async function post<T>(url: string, body: unknown, signal?: AbortSignal): Promis
   return res.json() as Promise<T>;
 }
 
-export function predict(lang: Lang, hands: Landmark[][], signal?: AbortSignal) {
-  return post<Prediction>("/api/predict", { lang, hands: toArrays(hands.slice(0, 2)) }, signal);
+// ---------- Letter classification ----------
+// The models run in the browser (scripts/export_browser_models.py exports them), so the translator,
+// calibration and Learning mode work without the Python backend. If the exported model cannot be
+// loaded, frames go to the backend's /api/predict instead, which serves the same model.
+
+const CLASSIFIER_URL: Record<Lang, string> = { asl: "/classifiers/asl_letters.json", isl: "/classifiers/isl_letters.json" };
+const classifierCache = new Map<Lang, Promise<Classifier>>();
+
+export function loadClassifier(lang: Lang): Promise<Classifier> {
+  let p = classifierCache.get(lang);
+  if (!p) {
+    p = fetch(CLASSIFIER_URL[lang])
+      .then((r) => {
+        if (!r.ok) throw new ApiError(`Could not load the ${lang.toUpperCase()} model (${r.status}).`);
+        return r.json() as Promise<ClassifierDoc>;
+      })
+      .then((doc) => new Classifier(doc));
+    classifierCache.set(lang, p);
+    p.catch(() => classifierCache.delete(lang)); // allow a retry
+  }
+  return p;
+}
+
+function result(classes: string[], probs: number[], ms: number, source: Prediction["source"]): Prediction {
+  let i = 0;
+  for (let j = 1; j < probs.length; j++) if (probs[j] > probs[i]) i = j;
+  return { classes, probs, label: classes[i], confidence: probs[i], ms, source };
+}
+
+async function predictOnServer(lang: Lang, hands: Landmark[][], signal?: AbortSignal): Promise<Prediction> {
+  const r = await post<{ classes: string[]; probs: number[]; server_ms: number }>(
+    "/api/predict", { lang, hands: toArrays(hands.slice(0, 2)) }, signal);
+  return result(r.classes, r.probs, r.server_ms, "server");
+}
+
+export async function predict(lang: Lang, hands: Landmark[][], signal?: AbortSignal): Promise<Prediction> {
+  let model: Classifier;
+  try {
+    model = await loadClassifier(lang);
+  } catch {
+    try {
+      return await predictOnServer(lang, hands, signal);
+    } catch (e) {
+      if ((e as Error).name === "AbortError") throw e;
+      throw new ApiError("The letter model could not be loaded. Check your connection and reload the page.");
+    }
+  }
+  const t = performance.now();
+  const probs = model.predict(toArrays(hands.slice(0, 2)) as [number, number, number][][]);
+  return result(model.classes, probs, performance.now() - t, "browser");
 }
 
 export async function health(): Promise<boolean> {
@@ -75,21 +126,17 @@ export interface ModelInfo {
   feature_version: string;
 }
 
-let modelInfoCache: Promise<Record<Lang, ModelInfo>> | null = null;
-
-/** Classes and feature version of each served model (cached; retried after a failure). */
-export function modelInfo(): Promise<Record<Lang, ModelInfo>> {
-  modelInfoCache ??= fetch("/api/health")
-    .then((r) => {
-      if (!r.ok) throw new ApiError("Recognition service is not reachable.");
-      return r.json();
-    })
-    .then((j) => j.models as Record<Lang, ModelInfo>)
-    .catch((e) => {
-      modelInfoCache = null;
-      throw e instanceof ApiError ? e : new ApiError("Recognition service is not reachable.");
-    });
-  return modelInfoCache;
+/** Classes and feature version of each model (from the exported models; falls back to the server). */
+export async function modelInfo(): Promise<Record<Lang, ModelInfo>> {
+  try {
+    const [asl, isl] = await Promise.all([loadClassifier("asl"), loadClassifier("isl")]);
+    const info = (c: Classifier): ModelInfo => ({ classes: c.classes, model: String(c.metadata.model), feature_version: c.featureVersion });
+    return { asl: info(asl), isl: info(isl) };
+  } catch {
+    const r = await fetch("/api/health").catch(() => null);
+    if (!r?.ok) throw new ApiError("The letter models could not be loaded.");
+    return (await r.json()).models as Record<Lang, ModelInfo>;
+  }
 }
 
 // ---------- Recording mode v2: temporal sequences ----------
