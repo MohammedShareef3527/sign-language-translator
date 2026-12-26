@@ -1,0 +1,11 @@
+# Netlify (and hosts that read the same file, e.g. Cloudflare Pages). Existing files are always
+# served first; these rules only decide what a missing path returns.
+# The static site has no API and no missing files worth hiding: they get a real 404, never index.html.
+/api            /404.html   404
+/api/*          /404.html   404
+/assets/*       /404.html   404
+/models/*       /404.html   404
+/mediapipe/*    /404.html   404
+/classifiers/*  /404.html   404
+# Client-side routes (/translate, /learn, ...) load the app.
+/*              /index.html 200
