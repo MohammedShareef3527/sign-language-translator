@@ -1,0 +1,12 @@
+# Text files are stored with LF (they already are); shell scripts must stay LF for Docker/Linux.
+* text=auto eol=lf
+*.sh text eol=lf
+
+# Binary files: never touch line endings or diff them as text.
+*.task binary
+*.joblib binary
+*.npz binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.wasm binary
