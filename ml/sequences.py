@@ -13,6 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SEQUENCES = ROOT / "data" / "recordings" / "sequences"
 SCHEMA = "signa.sequence/1"
 
+# Minimum before a motion classifier is trained or evaluated (docs/05-temporal-recordings.md): per
+# movement letter, this many signers with this many takes each, so some can be held out entirely.
+MIN_SIGNERS = 5
+MIN_TAKES_PER_SIGNER_LETTER = 5
+
 
 def load_sequences(lang: str, root: Path = SEQUENCES) -> list[dict]:
     """All saved sequences for one language, every signer. Skips lines of an unknown schema."""

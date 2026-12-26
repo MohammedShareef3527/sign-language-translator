@@ -11,12 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from ml.sequences import load_sequences, summarize  # noqa: E402
-
-# Minimum before training/evaluating a motion classifier (see docs): per letter, from enough signers
-# to hold some out entirely.
-MIN_SIGNERS = 5
-MIN_TAKES_PER_SIGNER_LETTER = 5
+from ml.sequences import MIN_SIGNERS, MIN_TAKES_PER_SIGNER_LETTER, load_sequences, summarize  # noqa: E402
 
 
 def main():
