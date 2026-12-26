@@ -13,3 +13,9 @@ runs/
 
 # Consented test recordings are personal data: kept locally, never committed by default
 data/recordings/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

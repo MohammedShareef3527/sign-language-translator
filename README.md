@@ -124,3 +124,8 @@ docs/            Audit, dataset licensing, training report, upgrade plan, tempor
 legacy/          Original desktop scripts (archived)
 tests/           Backend tests, parity fixtures for the browser code
 ```
+
+## Author
+
+**Mohammed Shamsul Qhadri Shareef**
+GitHub: [@MohammedShareef3527](https://github.com/MohammedShareef3527)
