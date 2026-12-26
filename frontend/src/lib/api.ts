@@ -1,5 +1,6 @@
 import type { Landmark } from "./handTracker";
 import { Classifier, type ClassifierDoc } from "./classifier";
+import { readJson } from "./service";
 
 export type Lang = "asl" | "isl";
 
@@ -92,7 +93,8 @@ export async function predict(lang: Lang, hands: Landmark[][], signal?: AbortSig
 export async function health(): Promise<boolean> {
   try {
     const r = await fetch("/api/health");
-    return r.ok;
+    // A static host may answer with index.html: only a JSON answer is the Signa server.
+    return r.ok && (r.headers.get("content-type") ?? "").includes("application/json");
   } catch {
     return false;
   }
@@ -107,17 +109,29 @@ export interface RecordingPayload {
   frames: Landmark[][][];
 }
 
-export function saveRecording(p: RecordingPayload) {
-  return post<{ saved: number; file: string }>("/api/recordings", { ...p, frames: p.frames.map(toArrays) });
+// Recording mode needs the Python server. readJson turns "no server here" (static hosting) and
+// server errors into readable messages.
+const UNREACHABLE = "The recording service is not reachable.";
+const TOO_LARGE = { 413: "This recording is too large to upload. Record a shorter take." };
+
+async function call(url: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new ApiError(UNREACHABLE);
+  }
+}
+
+const jsonPost = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export async function saveRecording(p: RecordingPayload) {
+  const r = await call("/api/recordings", jsonPost({ ...p, frames: p.frames.map(toArrays) }));
+  return readJson<{ saved: number; file: string }>(r, `Not saved (error ${r.status}).`, TOO_LARGE);
 }
 
 export async function recordingSummary(lang: Lang, signer: string): Promise<Record<string, number>> {
-  const r = await fetch(`/api/recordings/summary?lang=${lang}&signer=${encodeURIComponent(signer)}`);
-  if (!r.ok) {
-    const detail = await r.json().then((j) => j.detail).catch(() => null);
-    throw new ApiError(typeof detail === "string" ? detail : "Could not load recording progress.");
-  }
-  return (await r.json()).counts;
+  const r = await call(`/api/recordings/summary?lang=${lang}&signer=${encodeURIComponent(signer)}`);
+  return (await readJson<{ counts: Record<string, number> }>(r, "Could not load recording progress.")).counts;
 }
 
 export interface ModelInfo {
@@ -134,8 +148,9 @@ export async function modelInfo(): Promise<Record<Lang, ModelInfo>> {
     return { asl: info(asl), isl: info(isl) };
   } catch {
     const r = await fetch("/api/health").catch(() => null);
-    if (!r?.ok) throw new ApiError("The letter models could not be loaded.");
-    return (await r.json()).models as Record<Lang, ModelInfo>;
+    const body = r?.ok ? await r.json().catch(() => null) : null;
+    if (!body?.models) throw new ApiError("The letter models could not be loaded.");
+    return body.models as Record<Lang, ModelInfo>;
   }
 }
 
@@ -150,29 +165,17 @@ export interface SequenceSaved {
   kind: "static" | "motion";
 }
 
-async function detailOf(r: Response, fallback: string): Promise<string> {
-  const d = await r.json().then((j) => j.detail).catch(() => null);
-  return typeof d === "string" ? d : fallback;
-}
-
 export async function saveSequence(payload: unknown): Promise<SequenceSaved> {
-  let r: Response;
-  try {
-    r = await fetch("/api/sequences", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-  } catch {
-    throw new ApiError("The recording service is not reachable.");
-  }
-  if (!r.ok) throw new ApiError(r.status === 413 ? "This recording is too large to upload. Record a shorter take." : await detailOf(r, `Not saved (error ${r.status}).`));
-  return r.json();
+  const r = await call("/api/sequences", jsonPost(payload));
+  return readJson<SequenceSaved>(r, `Not saved (error ${r.status}).`, TOO_LARGE);
 }
 
 export async function sequenceSummary(lang: Lang, signer: string): Promise<{ counts: Record<string, number>; recent: Record<string, string[]> }> {
-  const r = await fetch(`/api/sequences/summary?lang=${lang}&signer=${encodeURIComponent(signer)}`);
-  if (!r.ok) throw new ApiError(await detailOf(r, "Could not load recording progress."));
-  return r.json();
+  const r = await call(`/api/sequences/summary?lang=${lang}&signer=${encodeURIComponent(signer)}`);
+  return readJson(r, "Could not load recording progress.");
 }
 
 export async function deleteSequence(lang: Lang, signer: string, id: string): Promise<void> {
-  const r = await fetch(`/api/sequences/${encodeURIComponent(id)}?lang=${lang}&signer=${encodeURIComponent(signer)}`, { method: "DELETE" });
-  if (!r.ok) throw new ApiError(await detailOf(r, "Could not delete the recording."));
+  const r = await call(`/api/sequences/${encodeURIComponent(id)}?lang=${lang}&signer=${encodeURIComponent(signer)}`, { method: "DELETE" });
+  await readJson(r, "Could not delete the recording.");
 }
