@@ -42,6 +42,12 @@ export default function Translate() {
   const [flash, setFlash] = useState(false);
   const [announce, setAnnounce] = useState("");
   const toastTimer = useRef<number | undefined>(undefined);
+  const flashTimer = useRef<number | undefined>(undefined);
+  // Pending timers must not fire after the page is left.
+  useEffect(() => () => {
+    window.clearTimeout(toastTimer.current);
+    window.clearTimeout(flashTimer.current);
+  }, []);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -54,7 +60,9 @@ export default function Translate() {
     setPulseKey((k) => k + 1);
     setAnnounce(`Added ${letter}`);
     setFlash(true);
-    window.setTimeout(() => setFlash(false), 450);
+    // Restart the timer, so an earlier letter's timer can't end this letter's flash early.
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash(false), 450);
   }, []);
 
   const personal = usePersonalization(lang);
