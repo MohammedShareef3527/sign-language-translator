@@ -290,17 +290,24 @@ class SpaStaticFiles(StaticFiles):
     """
 
     async def get_response(self, path: str, scope) -> Response:
+        # html=True answers a missing path either by raising 404 or, when the build has a
+        # 404.html (it does, for static hosts), by serving that page with status 404.
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
         except StarletteHTTPException as e:
             if e.status_code != 404:
                 raise
-            url_path = scope["path"]
-            if url_path == "/api" or url_path.startswith(("/api/", "/models/")):
-                return JSONResponse({"detail": "Not Found"}, status_code=404)
-            if "." in url_path.rsplit("/", 1)[-1]:
-                raise
-            return await super().get_response("index.html", scope)
+            response = None
+        if response is not None and response.status_code != 404:
+            return response
+        url_path = scope["path"]
+        if url_path == "/api" or url_path.startswith(("/api/", "/models/")):
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        if "." in url_path.rsplit("/", 1)[-1]:
+            if response is None:
+                raise StarletteHTTPException(status_code=404)
+            return response
+        return await super().get_response("index.html", scope)
 
 
 def mount_frontend(target: FastAPI, dist: Path) -> None:

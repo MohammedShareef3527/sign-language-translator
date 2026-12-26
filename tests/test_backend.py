@@ -91,13 +91,16 @@ def test_hand_landmarker_model_is_served():
 
 # ---------- Serving the built frontend (single-page app fallback) ----------
 
-@pytest.fixture
-def spa(tmp_path, monkeypatch):
-    """The app with a small stand-in frontend build mounted, as in production (CI has no frontend/dist)."""
+@pytest.fixture(params=["with_404_page", "without_404_page"])
+def spa(request, tmp_path, monkeypatch):
+    """The app with a small stand-in frontend build mounted, as in production (CI has no frontend/dist).
+    Run with and without a 404.html, because Starlette serves that page itself when it exists."""
     dist = tmp_path / "dist"
     (dist / "assets").mkdir(parents=True)
     (dist / "index.html").write_text("<!doctype html><title>Signa</title>")
     (dist / "assets" / "app.js").write_text("console.log('ok')")
+    if request.param == "with_404_page":
+        (dist / "404.html").write_text("<!doctype html><title>Not found</title>")
     routes = [r for r in app_module.app.router.routes if getattr(r, "name", None) != "frontend"]
     monkeypatch.setattr(app_module.app.router, "routes", routes)  # restored after the test
     app_module.mount_frontend(app_module.app, dist)
