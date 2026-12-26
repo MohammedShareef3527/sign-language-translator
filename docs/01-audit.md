@@ -1,5 +1,8 @@
 # Phase 1 audit (2026-11-14)
 
+> Historical record of the first audit, kept as written. The current state and plan are in
+> `04-upgrade-audit.md`; architecture in `07-architecture.md`.
+
 ## The two original folders
 
 `SignLanguageTranslator` (local) and `SignLanguageTranslator-GitHub` (clone of

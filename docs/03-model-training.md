@@ -140,6 +140,33 @@ How the method was chosen, and why these numbers are optimistic:
 The `/calibrate` page also shows each user their own before/after on their samples (leave-one-out),
 plus a per-letter quality rating that flags letters whose samples look like another letter.
 
+## Confidence calibration (2026-12-26) — tooling only, nothing applied
+
+The translator accepts a letter only at ≥ 80% confidence, so confidence has to mean what it says.
+`python -m ml.experiments.confidence_nitr` measures the shipped ASL model on NITR, the one
+unseen-signer set (485 frames, 438 of them C, one signer):
+
+| NITR, shipped ASL model | Value |
+|---|---|
+| Accuracy | 0.351 |
+| Expected calibration error (ECE) | 0.264 |
+| Confidence 0.4–0.5: accuracy (n) | 0.20 (128) |
+| Confidence 0.7–0.8: accuracy (n) | 0.32 (56) |
+| Confidence 0.9–1.0: accuracy (n) | 0.85 (41) |
+| 0.8 gate: frames kept / accepted and wrong | 16.9% / 4.7% of all frames |
+
+The model is overconfident on this signer. Temperature scaling (`ml/calibration.py`) divides the
+log-probabilities by one number T and never changes the top letter. Fitted *on NITR itself*, T = 3.08
+brings ECE to 0.083, but the 0.8 gate then keeps only 2.1% of frames: the translator would almost never
+accept a letter. That fit uses the test signer, so it is an upper bound and is not applied anywhere.
+The lesson: calibration can make confidence honest, but it does not make the model work for a new
+signer; personal calibration and signer-diverse training data address that.
+
+How a temperature will be judged: `scripts/evaluate_recordings.py` now reports ECE, NLL and the gate's
+outcomes on recordings, and, with 2+ signers, fits T on the other signers and scores it on the held-out
+one (leave-one-signer-out). Only a T that helps held-out signers should be considered for the app, and
+the gate threshold would then need re-tuning with it.
+
 ## Not yet supported
 
 - J and Z are motion letters. The models classify them from a single frame (a snapshot of the motion).

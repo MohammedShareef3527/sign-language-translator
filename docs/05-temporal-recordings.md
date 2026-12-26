@@ -101,7 +101,27 @@ intended for consented, supervised collection, not for a public server.
   signers can be held out. For ISL, first confirm the movement letters with an ISL signer.
 - The page's review step should be used: discard takes where the replay doesn't show the intended sign.
 
-## How the recordings will be used (not implemented yet)
+## How the recordings will be used
+
+Status (2026-12-26): the evaluation tooling below exists and is tested on synthetic sequences; **no
+real sequences have been recorded, so nothing has been evaluated** and J/Z recognition is not supported.
+`python scripts/evaluate_motion_baseline.py` runs it once recordings exist (2+ signers; it warns
+below the minimum in `ml/sequences.py`: 5 signers with 5+ takes of J and of Z).
+
+What is implemented:
+- `ml/trajectory.py`: per take, the largest hand per frame; wrist, index-tip and pinky-tip paths
+  relative to the first frame's wrist, scaled by the median palm size, smoothed over 5 frames (landmark
+  jitter otherwise reads as movement) and resampled to 16 time steps; plus path length, displacement,
+  extent, turning, and the mean static handshape (181 features).
+- `scripts/evaluate_motion_baseline.py`: leave-one-signer-out comparison of (a) the shipped frame model
+  with its probabilities averaged over the take and (b) logistic regression on the trajectory features.
+  Reports accuracy, macro F1, J and Z precision/recall/F1 and movement-detection rates, overall and per
+  held-out signer. Saves no model.
+
+Known gaps of the baseline: left-handed signers trace mirrored paths (no mirroring, because the handedness
+label is unverified), and it only handles one hand (enough for ASL J/Z).
+
+The plan this follows:
 
 1. **Splits by signer.** Every take of a signer goes to the same side of a train/test split (grouped
    cross-validation by `signer`). Takes from one session are near-duplicates, as the ASL-NOW leakage
@@ -112,15 +132,15 @@ intended for consented, supervised collection, not for a public server.
 3. **Per-frame features.** The existing `ml.features` v1 features per frame, plus the path of the
    letter's tracing fingertip relative to the palm (pinky for J, index for Z).
 4. **Baselines first, in order of complexity.** Each is kept only if it beats the previous one on held-out signers:
-   1. the current static classifier on the last (or most confident) frame (today's behaviour);
-   2. hand-written trajectory checks (e.g. J = I-handshape plus a hooked pinky path);
-   3. nearest-template matching of fingertip paths with dynamic time warping;
+   1. the current static classifier (implemented as probabilities averaged over the take);
+   2. a linear model on trajectory features (implemented, `ml/trajectory.py`);
+   3. nearest-template matching of fingertip paths with dynamic time warping (not implemented);
    4. a small GRU, **only** if the data is large enough and it beats 1–3.
 5. **Metrics.** Per-letter precision and recall, macro F1, and confusion matrices, reported separately for
    ASL and ISL, with the number of signers and takes behind each number. J/Z recognition is only described as
    working once it beats the static baseline on held-out signers.
 6. **Static letters too.** Held-letter takes are new-signer test data for the existing classifiers
-   (`scripts/evaluate_recordings.py` can be extended to read them).
+   (`scripts/evaluate_recordings.py` reads still-frame recordings; reading sequence takes is not implemented).
 
 ## Known limitations
 

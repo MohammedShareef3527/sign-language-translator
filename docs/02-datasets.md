@@ -2,6 +2,21 @@
 
 Licenses below were read on the dataset's own page unless marked otherwise.
 
+## What the shipped project uses (current)
+
+| Dataset | Licence | Used for |
+|---|---|---|
+| ASL-NOW fingerspelling | MIT | Training and in-dataset test of `models/asl_letters`; Learning mode's ASL poses |
+| VIIT multimodal ISL (English A–Z) | CC BY 4.0 | Training and cross-validation of `models/isl_letters`; Learning mode's ISL poses |
+| NIT Rourkela "ISL Hand Gesture" | CC BY 4.0 | **ASL** cross-dataset test only (the images show ASL handshapes, checked by inspection); never trained on |
+| MediaPipe Hand Landmarker | Apache 2.0 | Hand tracking (browser) and landmark extraction (training) |
+
+Exact sources, revisions and attribution: `data/ATTRIBUTION.md`. Raw downloads stay in `data/external/`
+(git-ignored); only derived landmark files (`data/processed/`) and trained models are committed.
+Consented recordings made with the app stay in `data/recordings/` (git-ignored) and are personal data.
+
+The rest of this page is the original research (2026-11-14), kept for the record.
+
 ## Fingerspelling (static letters) — proposed first target
 
 | Dataset | Lang | License (verified) | Content | Signers | Size | Notes |
