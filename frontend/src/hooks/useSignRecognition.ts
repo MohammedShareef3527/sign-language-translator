@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, predict, type Lang } from "../lib/api";
 import type { HandLandmarker } from "@mediapipe/tasks-vision";
+import { CameraSession, openCamera } from "../lib/cameraSession";
 import { HAND_CONNECTIONS, loadHandLandmarker, type Landmark } from "../lib/handTracker";
 import { Recognizer, type Guess, type RecognizerState } from "../lib/recognizer";
 
@@ -83,7 +84,8 @@ export function useSignRecognition({ lang, classify = true, onAccept, onFrame, a
   const statusRef = useRef<RecognizerState["status"]>("nohand");
   const callbacks = useRef({ onAccept, onFrame, adjust });
   callbacks.current = { onAccept, onFrame, adjust };
-  const streamRef = useRef<MediaStream | null>(null);
+  // Owns the camera stream; stale starts (page left, model failed) never leave the camera on.
+  const session = useRef(new CameraSession<MediaStream>());
   const rafRef = useRef<number | null>(null);
 
   const landmarkerRef = useRef<HandLandmarker | null>(null);
@@ -94,7 +96,7 @@ export function useSignRecognition({ lang, classify = true, onAccept, onFrame, a
     recognizer.current.reset();
     setRec(IDLE_STATE);
     // Swap to the tracker configured for this language's hand count (cached after first load).
-    if (streamRef.current) {
+    if (session.current.active) {
       loadHandLandmarker(handsFor(lang))
         .then((lm) => {
           if (langRef.current === lang) landmarkerRef.current = lm;
@@ -106,22 +108,29 @@ export function useSignRecognition({ lang, classify = true, onAccept, onFrame, a
   const stop = useCallback(() => {
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
+    session.current.end();
   }, []);
 
   const start = useCallback(async () => {
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    rafRef.current = null;
+    const id = session.current.begin();
     setError(null);
     setPhase("loading");
     let stream: MediaStream;
     try {
-      [landmarkerRef.current, stream] = await Promise.all([
-        loadHandLandmarker(handsFor(langRef.current)),
-        navigator.mediaDevices.getUserMedia({
+      const opened = await openCamera(
+        session.current,
+        id,
+        () => loadHandLandmarker(handsFor(langRef.current)),
+        () => navigator.mediaDevices.getUserMedia({
           video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
           audio: false,
         }),
-      ]);
+      );
+      if (!opened) return; // stopped or unmounted while loading: the stream is already stopped
+      landmarkerRef.current = opened.model;
+      stream = opened.stream;
     } catch (e) {
       const name = (e as Error).name;
       if (name === "NotAllowedError" || name === "SecurityError") setPhase("denied");
@@ -132,10 +141,14 @@ export function useSignRecognition({ lang, classify = true, onAccept, onFrame, a
       }
       return;
     }
-    streamRef.current = stream;
-    const video = videoRef.current!;
+    const video = videoRef.current;
+    if (!video) {
+      session.current.end();
+      return;
+    }
     video.srcObject = stream;
     await video.play().catch(() => undefined);
+    if (!session.current.isCurrent(id)) return; // stopped while the video was starting
     setPhase("running");
 
     let lastVideoTime = -1;
