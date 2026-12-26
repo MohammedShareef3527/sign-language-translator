@@ -264,6 +264,7 @@ export default function LearnPage() {
                 {pose && (
                   <p className="hint" style={{ margin: 0 }}>
                     One real frame from the training data, shown as in your camera preview{lang === "isl" && pose.hands.length === 2 ? " (two hands)" : ""}. Source: {pose.source}.
+                    {" "}Not yet reviewed by a fluent signer: check the shape with a teacher or a trusted dictionary too.
                   </p>
                 )}
               </div>
