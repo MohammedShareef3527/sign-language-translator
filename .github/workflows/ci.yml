@@ -34,3 +34,21 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  # Builds the production image and checks it: page routes, assets, 404s, $PORT, recordings off,
+  # non-root user. Docker layers are cached in GitHub Actions' cache between runs.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: signa:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - run: docker image ls signa:ci
+      - run: bash scripts/docker_smoke_test.sh signa:ci
