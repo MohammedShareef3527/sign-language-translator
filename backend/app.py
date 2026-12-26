@@ -19,10 +19,11 @@ from typing import Literal
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend import sequences as seq
 from ml.features import FEATURES
@@ -279,12 +280,33 @@ def hand_landmarker_model():
                         headers={"Cache-Control": "public, max-age=604800"})
 
 
-# Production: serve the built frontend, with client-side routes falling back to index.html.
-if FRONTEND_DIST.exists():
-    app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="frontend")
+class SpaStaticFiles(StaticFiles):
+    """The built frontend. Client-side routes (/translate, /learn, ...) fall back to index.html.
 
-    @app.exception_handler(404)
-    async def spa_fallback(request: Request, exc):
-        if request.url.path.startswith(("/api", "/models")):
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
-        return FileResponse(FRONTEND_DIST / "index.html")
+    Only page routes do: an unknown /api or /models path gets a JSON 404, and a missing file
+    (any last segment with an extension, e.g. an old /assets/*.js chunk after a redeploy) gets a
+    real 404 instead of index.html with status 200. API routes' own 404s never reach this class,
+    so their error details are kept.
+    """
+
+    async def get_response(self, path: str, scope) -> Response:
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as e:
+            if e.status_code != 404:
+                raise
+            url_path = scope["path"]
+            if url_path == "/api" or url_path.startswith(("/api/", "/models/")):
+                return JSONResponse({"detail": "Not Found"}, status_code=404)
+            if "." in url_path.rsplit("/", 1)[-1]:
+                raise
+            return await super().get_response("index.html", scope)
+
+
+def mount_frontend(target: FastAPI, dist: Path) -> None:
+    target.mount("/", SpaStaticFiles(directory=dist, html=True), name="frontend")
+
+
+# Production: serve the built frontend.
+if FRONTEND_DIST.exists():
+    mount_frontend(app, FRONTEND_DIST)

@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 from backend import app as app_module
@@ -86,3 +87,46 @@ def test_feature_versions_are_rotation_and_scale_invariant_where_expected():
 def test_hand_landmarker_model_is_served():
     r = client.get("/models/hand_landmarker.task")
     assert r.status_code == 200 and len(r.content) > 1_000_000
+
+
+# ---------- Serving the built frontend (single-page app fallback) ----------
+
+@pytest.fixture
+def spa(tmp_path, monkeypatch):
+    """The app with a small stand-in frontend build mounted, as in production (CI has no frontend/dist)."""
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>Signa</title>")
+    (dist / "assets" / "app.js").write_text("console.log('ok')")
+    routes = [r for r in app_module.app.router.routes if getattr(r, "name", None) != "frontend"]
+    monkeypatch.setattr(app_module.app.router, "routes", routes)  # restored after the test
+    app_module.mount_frontend(app_module.app, dist)
+    return TestClient(app_module.app)
+
+
+def test_client_routes_fall_back_to_index_html(spa):
+    for path in ("/", "/translate", "/record/sequences", "/learn"):
+        r = spa.get(path)
+        assert r.status_code == 200 and "<title>Signa</title>" in r.text, path
+    assert spa.get("/assets/app.js").text == "console.log('ok')"
+
+
+def test_missing_files_are_real_404s_not_index_html(spa):
+    r = spa.get("/assets/old-chunk-abc123.js")
+    assert r.status_code == 404
+    assert "<title>Signa</title>" not in r.text
+
+
+def test_unknown_api_and_model_paths_return_json_404(spa):
+    for path in ("/api", "/api/nope", "/models/nope.task"):
+        r = spa.get(path)
+        assert r.status_code == 404, path
+        assert r.json() == {"detail": "Not Found"}, path
+
+
+def test_api_404_details_are_kept_when_frontend_is_served(spa, tmp_path, monkeypatch):
+    monkeypatch.setattr(app_module, "SEQUENCES_DIR", tmp_path / "sequences")
+    monkeypatch.setattr(app_module, "RECORDINGS_ENABLED", True)
+    r = spa.delete("/api/sequences/" + "0" * 32, params={"lang": "asl", "signer": "nobody"})
+    assert r.status_code == 404
+    assert r.json() == {"detail": "recording not found"}
