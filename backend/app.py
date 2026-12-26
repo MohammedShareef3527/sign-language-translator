@@ -53,6 +53,9 @@ MAX_UPLOAD_BYTES = _env_int("SIGNA_MAX_UPLOAD_BYTES", 1_000_000)
 MAX_RECORDINGS_BYTES = _env_int("SIGNA_RECORDINGS_MAX_MB", 1024) * 1_000_000
 MAX_SIGNER_FILE_BYTES = _env_int("SIGNA_RECORDINGS_MAX_SIGNER_MB", 25) * 1_000_000
 UPLOAD_PATHS = ("/api/recordings", "/api/sequences")
+# One prediction is at most 2 hands x 21 points (~2.5 KB of JSON); refuse anything far larger before
+# parsing, so a public server can't be made to parse huge bodies.
+MAX_PREDICT_BYTES = _env_int("SIGNA_MAX_PREDICT_BYTES", 32_000)
 
 Lang = Literal["asl", "isl"]
 Point = list[float]
@@ -83,16 +86,21 @@ app = FastAPI(title="Signa", docs_url="/api/docs", openapi_url="/api/openapi.jso
 
 
 class UploadLimit:
-    """Reject recording uploads larger than MAX_UPLOAD_BYTES (413) before they are parsed,
-    whether or not the client sends Content-Length."""
+    """Reject request bodies over their limit (413) before they are parsed, whether or not the
+    client sends Content-Length: recording uploads (MAX_UPLOAD_BYTES) and predictions (MAX_PREDICT_BYTES)."""
 
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT") or not scope["path"].startswith(UPLOAD_PATHS):
+        if scope["type"] != "http" or scope["method"] not in ("POST", "PUT"):
             return await self.app(scope, receive, send)
-        limit = MAX_UPLOAD_BYTES
+        if scope["path"].startswith(UPLOAD_PATHS):
+            limit = MAX_UPLOAD_BYTES
+        elif scope["path"] == "/api/predict":
+            limit = MAX_PREDICT_BYTES
+        else:
+            return await self.app(scope, receive, send)
         declared = dict(scope["headers"]).get(b"content-length")
         if declared is not None and (not declared.isdigit() or int(declared) > limit):
             return await JSONResponse({"detail": "upload too large"}, status_code=413)(scope, receive, send)

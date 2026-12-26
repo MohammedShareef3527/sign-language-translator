@@ -133,3 +133,14 @@ def test_api_404_details_are_kept_when_frontend_is_served(spa, tmp_path, monkeyp
     r = spa.delete("/api/sequences/" + "0" * 32, params={"lang": "asl", "signer": "nobody"})
     assert r.status_code == 404
     assert r.json() == {"detail": "recording not found"}
+
+
+def test_oversized_prediction_is_refused_before_parsing():
+    s = ASL_SAMPLES[0]
+    assert client.post("/api/predict", json={"lang": "asl", "hands": [s["hand"]]}).status_code == 200
+    huge = '{"lang": "asl", "hands": [' + ",".join(["[[0.1, 0.2, 0.3]]"] * 5000) + "]}"
+    r = client.post("/api/predict", content=huge, headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+    # Also without Content-Length (chunked): the body is counted as it arrives.
+    r = client.post("/api/predict", content=iter([huge.encode()]), headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
