@@ -16,8 +16,12 @@ site must be served over HTTPS.
 ```bash
 cd frontend
 npm ci            # also copies MediaPipe's WASM and the hand model into public/
-npm run build     # -> frontend/dist (about 9 MB, mostly the hand model)
+npm run build     # -> frontend/dist (about 29 MB: MediaPipe WASM ~19 MB, hand model 7.5 MB)
 ```
+
+A browser downloads one of the two WASM builds (~9 MB) plus the hand model (7.5 MB) the first time the
+camera starts; the pages themselves are small. No environment variables are needed, and none should be
+added: everything in the bundle is public.
 
 Client-side routes (`/translate`, `/learn`, ...) must load `index.html`, but `/api/*` and missing files
 must not (a missing JS chunk answered with `index.html` and status 200 breaks the page in confusing ways).
@@ -25,13 +29,18 @@ The repository has rules for this:
 
 - **Vercel:** `frontend/vercel.json`. Set the project's root directory to `frontend`; the build
   command and output directory are in the file. Rewrites only page-like paths (no file extension,
-  not under `/api`).
+  not under `/api`). The build copies the hand model from `../models/mediapipe/`, outside `frontend/`:
+  keep **"Include files outside the root directory in the Build Step"** enabled (Vercel's default).
+  If the model is missing, a build on Vercel fails rather than deploying a translator that cannot start.
 - **Netlify / Cloudflare Pages:** `frontend/public/_redirects` (copied into `dist/`). Base directory
   `frontend`, build `npm run build`, publish `dist`. `/api`, `/assets`, `/models`, `/mediapipe` and
   `/classifiers` get the 404 page; everything else loads the app.
 - **GitHub Pages** has no rewrites: direct links to `/translate` would 404. Not recommended.
 
-Checked so far: `frontend/src/lib/staticHosting.test.ts` runs the rules as written. A real deployment
+Checked so far: `frontend/src/lib/staticHosting.test.ts` runs the rules as written. On 2026-12-27 a
+production build (`VERCEL=1 npm run build`) was served locally with Vercel's order (files, then
+rewrites, then `404.html` with 404): all routes 200, `/api/*` and missing files 404, models and WASM
+served with the right types, every file referenced by the HTML, CSS and JS present. A real deployment
 still needs a manual check after the first deploy: open `/translate` directly, reload `/learn`, request
 `/api/health` (expect 404) and `/assets/nope.js` (expect 404).
 

@@ -112,7 +112,7 @@ In priority order. "Human" marks steps that need people or decisions, not code.
 - **Files:** none expected; `frontend/vercel.json` or `frontend/public/_redirects` if a host needs changes.
 - **Approach:** *Human:* pick a host and connect the repository (Vercel or Netlify free tier; root `frontend`).
   Then run the manual checks in `08-deployment.md`.
-- **Risks:** host-specific rewrite syntax; the 9 MB hand model on slow connections.
+- **Risks:** host-specific rewrite syntax; about 17 MB to download (hand model + one WASM build) before the camera starts, slow on mobile data.
 - **Testing:** direct loads of every route, `/api/health` and a missing asset return 404, camera works over HTTPS,
   translator on a real phone.
 

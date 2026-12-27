@@ -16,5 +16,12 @@ if (existsSync(task)) {
   mkdirSync("public/models", { recursive: true });
   copyFileSync(task, "public/models/hand_landmarker.task");
 } else if (!existsSync("public/models/hand_landmarker.task")) {
+  // On Vercel there is no server to provide the model: a site built without it deploys "successfully"
+  // and then cannot start the translator. Fail the build instead (Vercel sets VERCEL=1 when building).
+  if (process.env.VERCEL) {
+    console.error("copy-assets: ../models/mediapipe/hand_landmarker.task not found. With Root Directory = frontend, "
+      + "keep \"Include files outside the root directory in the Build Step\" enabled in the Vercel project settings.");
+    process.exit(1);
+  }
   console.warn("copy-assets: hand_landmarker.task not found; the built site will need a server that provides /models/hand_landmarker.task");
 }
