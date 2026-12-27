@@ -1,0 +1,74 @@
+{
+  "task": "ASL fingerspelling A-Z (static frames)",
+  "feature_version": "single_hand_v1",
+  "classes": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z"
+  ],
+  "model": "mlp",
+  "aug_copies": 5,
+  "seed": 42,
+  "train_data": "ASL-NOW (sid220/asl-now-fingerspelling @ 9b3c96ae, MIT), train+val splits",
+  "test": {
+    "accuracy": 0.9780564263322884,
+    "macro_precision": 0.9792634901330552,
+    "macro_recall": 0.9822301096339559,
+    "macro_f1": 0.9795869325464086,
+    "n": 319
+  },
+  "cross_dataset_nitr": {
+    "accuracy": 0.35051546391752575,
+    "macro_precision": 0.42857142857142855,
+    "macro_recall": 0.2806278076645777,
+    "macro_f1": 0.3276949955239828,
+    "n": 485,
+    "classes_present": {
+      "B": 1,
+      "C": 438,
+      "E": 4,
+      "G": 19,
+      "J": 6,
+      "S": 13,
+      "Z": 4
+    },
+    "accuracy_at_confidence": {
+      "0.6": {
+        "kept_fraction": 0.44329896907216493,
+        "accuracy_on_kept": 0.46511627906976744
+      },
+      "0.8": {
+        "kept_fraction": 0.16907216494845362,
+        "accuracy_on_kept": 0.7195121951219512
+      },
+      "0.9": {
+        "kept_fraction": 0.08453608247422681,
+        "accuracy_on_kept": 0.8536585365853658
+      }
+    }
+  },
+  "latency_ms_per_frame": 1.101
+}

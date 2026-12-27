@@ -1,157 +1,176 @@
-<div align="center">
+# Signa — Sign Language Translator
 
-# Sign Language Translator
+[![CI](https://github.com/MohammedShareef3527/sign-language-translator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MohammedShareef3527/sign-language-translator/actions/workflows/ci.yml)
 
-**Real-time hand-sign recognition from a webcam, turned into text and speech.**
+Real-time **fingerspelling recognition** (letters A–Z) for **ASL** (American Sign Language) and **ISL**
+(Indian Sign Language) from a webcam, as a web app.
 
-![Python](https://img.shields.io/badge/Python-0d1117?style=flat-square&logo=python&logoColor=3776AB)
-![OpenCV](https://img.shields.io/badge/OpenCV-0d1117?style=flat-square&logo=opencv&logoColor=5C3EE8)
-![MediaPipe](https://img.shields.io/badge/MediaPipe-0d1117?style=flat-square&logo=mediapipe&logoColor=0097A7)
-![scikit-learn](https://img.shields.io/badge/scikit--learn-0d1117?style=flat-square&logo=scikitlearn&logoColor=F7931E)
-![Status](https://img.shields.io/badge/status-in%20development-d29922?style=flat-square&labelColor=0d1117)
+Hand tracking (MediaPipe) **and** the letter classifiers run **in the browser**: translation, personal
+calibration and Learning mode work as a static site with no server, and camera video never leaves the
+browser tab. A small Python server is only needed to collect consented test recordings.
 
-</div>
-
----
-
-## Overview
-
-This project reads hand signs from a webcam and converts them into letters, builds words from those letters, and speaks them aloud. It uses **MediaPipe** to find 21 landmarks on the hand, a **Random Forest** classifier to recognise which letter the hand shape represents, and **pyttsx3** for offline text-to-speech.
-
-The repository contains the complete machine-learning pipeline: collect your own training data, train a model, and run the translator live. It also keeps the first rule-based prototype that came before the ML version.
-
-> **Project status: in development.** The included `model.pkl` was trained on a single letter (**A**), so it will predict "A" for every hand until you collect data for more letters and retrain (see [Installation and Setup](#installation-and-setup)).
-
-## Problem Statement
-
-Most people don't know sign language, which creates a communication gap for Deaf and hard-of-hearing people in everyday situations. A tool that recognises signs with an ordinary webcam and turns them into readable text and speech can help bridge that gap without special hardware.
-
-## Features
-
-- **Live hand tracking** from a webcam with MediaPipe Hands, with the hand skeleton drawn on the video
-- **Custom data collection**: record landmark samples for any letter with one key press
-- **Model training**: Random Forest classifier (200 trees) with an 80/20 train/test split and accuracy report
-- **Real-time prediction** of the current letter, shown on screen
-- **Stable input**: a letter is only added to the word after the same prediction holds for more than 15 consecutive frames, which filters out flicker
-- **Word building and speech**: each accepted letter is spoken; press **S** to speak the whole word and **C** to clear it
-- **Rule-based prototype** (`SignLanguageTranslator.py`): recognises A, B and C from which fingers are raised, without any model
-- **Camera test script** to check the webcam before running anything else
-
-## Tech Stack
-
-| Purpose | Library |
+| Landing page | Translator (before camera access) |
 |---|---|
-| Language | Python 3 |
-| Video capture and drawing | OpenCV (`opencv-python`) |
-| Hand landmark detection | MediaPipe Hands (`mp.solutions.hands`) |
-| Classification | scikit-learn `RandomForestClassifier` |
-| Data handling | pandas, csv |
-| Model saving and loading | joblib |
-| Text-to-speech | pyttsx3 |
+| ![Landing page](docs/screenshots/landing.png) | ![Translator](docs/screenshots/translator.png) |
+| **Learning mode** | **Translator on a phone (390 px)** |
+| ![Learning mode](docs/screenshots/learning-mode.png) | <img src="docs/screenshots/translator-mobile.png" alt="Translator on a phone" width="260"> |
 
-## Project Structure
+Screenshots are of the real app (headless Chrome, so they show the pages before the camera is allowed).
 
-```text
-sign-language-translator/
-├── camera_test.py              # opens the webcam to check it works (ESC to exit)
-├── collect_data.py             # records landmark samples for one letter into dataset/<LETTER>.csv
-├── train_model.py              # trains the Random Forest on dataset/*.csv and saves model.pkl
-├── realtime_translator.py      # live ML translator: letter → word → speech
-├── SignLanguageTranslator.py   # earlier rule-based prototype (A, B, C)
-├── model.pkl                   # trained model (currently one class: "A")
-├── test_voice.py               # empty placeholder
-└── requirements.txt
+## What works, and how well
+
+| Feature | Status |
+|---|---|
+| Live translator (ASL/ISL letters, confidence, hold-to-accept, text editing, speech output, voice replies in Chrome/Edge, history) | Working |
+| "Did you mean" word suggestions from each letter's runner-up probabilities (offered, never applied automatically) | Working; benefit not measured |
+| Personal calibration: 8 frames per letter, stored only in this browser | Working |
+| Learning mode: lessons with real dataset poses, webcam practice, timed quiz, weak-letter practice, progress | Working; poses **not yet reviewed by a fluent signer** |
+| Recording mode: consented still frames (`/record`) and movement sequences (`/record/sequences`) | Working; **no recordings collected yet** |
+| In-browser inference, with the server as fallback | Working; parity-tested against scikit-learn |
+| J/Z movement recognition | **Not supported.** Evaluation tooling is ready, waiting for real recordings |
+| Confidence calibration (temperature scaling) | **Not applied.** Tooling ready; measured overconfidence on an unseen signer |
+
+Model results (details and caveats in [docs/03-model-training.md](docs/03-model-training.md)):
+
+| Model | In-dataset | New signer |
+|---|---|---|
+| ASL letters (MLP, 73 landmark features) | 97.8% on held-out ASL-NOW frames (319 frames; about 87–97% when near-duplicate frames are kept out of the test split) | **35%** on the one available unseen-signer set (NITR: 1 signer, 7 letters, 90% of frames are "C") |
+| ISL letters (logistic regression, 152 features) | 97.2% ± 1.8 in 5-fold CV (same 4 signers in every fold: optimistic) | **Not measured**: no independent ISL data yet |
+| ASL + personal calibration (3 frames per letter) | — | On NITR, macro recall over the 7 letters 0.28 → 0.54 (accuracy 35% → 98%, dominated by "C"). Optimistic: same session, parameters picked on this data |
+
+**Real-world accuracy on new signers has not been measured.** That needs recordings from several
+people, which the recording mode exists to collect.
+
+## How it works
+
+```
+camera ─> MediaPipe (browser) ─> 21 points per hand ─> features.ts ─> classifier.ts ─┬─> smoothing ─> text
+                                                                    personal calibration ┘   (≥ 80% for 0.8 s)
 ```
 
-`dataset/` is created automatically by `collect_data.py` and is not part of the repository.
+1. MediaPipe Hand Landmarker (GPU when available) finds 21 points per hand; ASL tracks 1 hand, ISL 2.
+2. Points become wrist-relative, palm-scaled features (`frontend/src/lib/features.ts`, a tested port of `ml/features.py`).
+3. The trained model, exported to JSON, gives class probabilities in the browser (`classifier.ts`).
+4. Optional personal calibration blends in the user's own samples (`personalize.ts`).
+5. Smoothing adds a letter only after it stays ≥ 80% confident for 0.8 s; repeating it needs a relaxed hand.
 
-## Installation and Setup
+Full architecture, data flow and module map: [docs/07-architecture.md](docs/07-architecture.md).
 
-1. **Clone the repository and install dependencies**
-   ```bash
-   git clone https://github.com/MohammedShareef3527/sign-language-translator.git
-   cd sign-language-translator
-   python -m venv .venv
-   .venv\Scripts\activate          # Windows  (macOS/Linux: source .venv/bin/activate)
-   pip install -r requirements.txt
-   ```
-2. **Check the camera**
-   ```bash
-   python camera_test.py
-   ```
-3. **Collect data for each letter.** Open `collect_data.py`, set `LETTER = "A"` (then `"B"`, `"C"` and so on), and run it. Hold the sign in front of the camera and press **S** repeatedly to save samples. Press **ESC** when you have enough. Aim for at least 100 samples per letter, with small changes in angle and distance.
-   ```bash
-   python collect_data.py
-   ```
-4. **Train the model.** This reads every CSV in `dataset/`, uses the file name as the label, prints the test accuracy and overwrites `model.pkl`.
-   ```bash
-   python train_model.py
-   ```
-5. **Run the translator**
-   ```bash
-   python realtime_translator.py
-   ```
+**Tech stack:** React 19, TypeScript, Vite, MediaPipe Tasks Vision · Python 3.11, FastAPI, scikit-learn,
+NumPy · pytest, `node --test` · Docker, GitHub Actions.
 
-To try the rule-based prototype instead, run `python SignLanguageTranslator.py`.
+## Run it locally
 
-### Controls
+Requires Python 3.11 and Node.js 22.18 or newer.
 
-| Key | Action |
-|---|---|
-| `S` | Speak the current word |
-| `C` | Clear the current word |
-| `ESC` | Exit |
+```bash
+# one-time setup
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt      # Windows (use .venv/bin/pip elsewhere)
+cd frontend && npm install && npm run build && cd ..
 
-## Configuration
-
-- **Letter to record:** the `LETTER` constant at the top of `collect_data.py`.
-- **Camera backend:** `camera_test.py`, `realtime_translator.py` and `SignLanguageTranslator.py` open the camera with `cv2.VideoCapture(0, cv2.CAP_DSHOW)`. `CAP_DSHOW` is a Windows (DirectShow) setting. On macOS or Linux, change it to `cv2.VideoCapture(0)`. If you have more than one camera, change `0` to the camera's index.
-- **Detection confidence:** `min_detection_confidence` and `min_tracking_confidence` are set to `0.7` in each script.
-- **Stability threshold:** in `realtime_translator.py`, a letter is accepted after more than 15 matching frames (`prediction_count > 15`).
-- **scikit-learn version:** `model.pkl` was saved with scikit-learn 1.9.0. Loading it with a very different version can show warnings or fail; retraining with `train_model.py` fixes that.
-- **MediaPipe version:** the code uses MediaPipe's `mp.solutions.hands` API. If your installed MediaPipe release doesn't provide `mp.solutions`, install an earlier release that does.
-- **Text-to-speech on Linux:** pyttsx3 needs `espeak` (`sudo apt install espeak`).
-
-No API keys or online services are needed. Everything runs locally.
-
-## How It Works
-
-```text
-Webcam frame ─► flip + convert to RGB ─► MediaPipe Hands ─► 21 landmarks (x, y)
-                                                               │
-                                                     42 numbers per frame
-                                                               │
-                                        Random Forest (model.pkl) ─► predicted letter
-                                                               │
-                                    same letter for >15 frames? ─► add to word + speak it
+# start (serves the app and the API on one port)
+.venv\Scripts\python -m uvicorn backend.app:app --port 8000
 ```
 
-1. **Landmark extraction.** For each frame, MediaPipe returns 21 points on the hand (wrist, knuckles, finger joints and tips). The x and y coordinates of all 21 points form a 42-value feature vector.
-2. **Data collection.** `collect_data.py` appends one feature vector per **S** key press to `dataset/<LETTER>.csv`.
-3. **Training.** `train_model.py` loads every CSV, labels each row with its file name, splits the data 80/20, trains a 200-tree Random Forest, prints the accuracy on the test set and saves the model with joblib.
-4. **Real-time inference.** `realtime_translator.py` builds the same 42-value vector for each live frame and calls `model.predict()`. A counter tracks how long the same prediction has lasted; once it passes the threshold, the letter is added to the word and spoken.
-5. **Rule-based prototype.** `SignLanguageTranslator.py` compares fingertip positions with lower joints to decide which fingers are raised, then maps the pattern to A (closed fist), B (four or more fingers up) or C (thumb and index only).
+Open http://127.0.0.1:8000, choose **Start translating** and allow the camera.
 
-## Future Improvements
+Without Python: `cd frontend && npm install && npm run dev` gives the translator, calibration and
+Learning mode; recording mode then says that it needs the server.
 
-These are planned ideas, not current features:
+Development with hot reload: run the backend with `--reload` in one terminal and `cd frontend && npm run dev`
+in another (http://127.0.0.1:5180; `/api` is proxied to port 8000).
 
-- Collect data for the full alphabet and publish the training dataset
-- Normalise landmarks relative to the wrist and hand size so predictions don't depend on where the hand is in the frame
-- Use the z (depth) coordinate and add two-hand support
-- Recognise moving signs such as J and Z with a sequence model
-- A simple GUI showing the word, a confidence score and a delete-last-letter button
-- Automatic camera selection that works on Windows, macOS and Linux
+## Tests
 
-## Learning Outcomes
+```bash
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest tests -q        # API, features, parity, calibration, sequences, trajectories
+cd frontend && npm test                         # smoothing, features, classifier parity, camera lifecycle, hosting rules
+cd frontend && npm run build                    # type check + production build
+```
 
-- Building a real-time computer-vision loop with OpenCV
-- Using MediaPipe hand landmarks as features instead of raw pixels
-- Designing a full ML workflow: data collection, labelling, training, evaluation and model persistence
-- Training and evaluating a Random Forest classifier with scikit-learn
-- Smoothing noisy per-frame predictions with a stability counter
-- Adding offline text-to-speech with pyttsx3
-- Comparing a hand-written rule-based approach with a learned model
+GitHub Actions (`.github/workflows/ci.yml`) runs the backend tests, the frontend tests and build, and
+builds the Docker image and smoke-tests it (`scripts/docker_smoke_test.sh`), on pushes to `main` and on pull requests.
+
+## Deploy
+
+- **Static site** (translator, calibration, Learning mode): `cd frontend && npm run build` → `frontend/dist`.
+  Rewrite rules for Vercel (`frontend/vercel.json`) and Netlify (`frontend/public/_redirects`) are included.
+  They have been unit-tested, but not yet tried on a real host.
+- **Docker** (everything, recording mode off by default): `docker build -t signa . && docker run -p 8000:8000 signa`.
+  Listens on `$PORT`, runs as a non-root user.
+
+Hosts, environment variables and how to collect recordings safely: [docs/08-deployment.md](docs/08-deployment.md).
+
+## Privacy
+
+Video is processed in the browser and never uploaded. Calibration samples, history and Learning progress
+stay in the browser's local storage. Hand-point coordinates reach the server only in recording mode, after
+explicit consent, under a signer code rather than a name. Details: [docs/09-security-and-privacy.md](docs/09-security-and-privacy.md).
+
+## Retrain the models
+
+```bash
+python scripts/download_asl_now.py                      # ASL-NOW (MIT)
+python -m ml.train_asl                                  # -> models/asl_letters, reports/asl_letters
+python -m ml.train_isl                                  # -> models/isl_letters, reports/isl_letters
+python scripts/export_browser_models.py                 # required after retraining (a test fails until you do)
+```
+
+ISL source images must be downloaded manually first; see [docs/02-datasets.md](docs/02-datasets.md) and
+[data/ATTRIBUTION.md](data/ATTRIBUTION.md). Evaluate on recordings with `python scripts/evaluate_recordings.py`
+and, for J/Z, `python scripts/evaluate_motion_baseline.py`.
+
+## Limitations
+
+- Accuracy on people outside the training data is low (ASL 35% on the one test available) and unmeasured for ISL.
+  Personal calibration helps but has only been tested on a small, optimistic proxy.
+- J and Z are movement letters, but the models read them from a single frame.
+- Model confidence is overconfident on an unseen signer (ECE 0.26 on NITR).
+- Learning mode's demonstration poses have not been checked by fluent ASL or ISL signers ([checklist](docs/06-lesson-pose-review.md)).
+- Fingerspelling only: no word-level signs or continuous signing.
+- Developed in Chrome and Edge; other browsers are unverified. Voice replies need Chrome or Edge.
+
+## Roadmap
+
+Deploy the static site and verify it → collect recordings from several signers → measure new-signer
+accuracy → confidence calibration and J/Z movement recognition, adopted only if they help held-out
+signers → fluent-signer review of Learning mode. The full plan, with status:
+[docs/04-upgrade-audit.md](docs/04-upgrade-audit.md).
+
+## Documentation
+
+| Doc | Contents |
+|---|---|
+| [01-audit](docs/01-audit.md) | First audit of the original scripts (historical) |
+| [02-datasets](docs/02-datasets.md) | Datasets used, licences, research notes |
+| [03-model-training](docs/03-model-training.md) | Training, evaluation, experiments, every reported number |
+| [04-upgrade-audit](docs/04-upgrade-audit.md) | Upgrade audit, status table, roadmap |
+| [05-temporal-recordings](docs/05-temporal-recordings.md) | Movement recording format, validation, J/Z evaluation plan |
+| [06-lesson-pose-review](docs/06-lesson-pose-review.md) | Learning-mode poses for a fluent signer to review |
+| [07-architecture](docs/07-architecture.md) | Architecture, data flow, module map, parity tests |
+| [08-deployment](docs/08-deployment.md) | Static hosting, Docker, environment variables, compatibility |
+| [09-security-and-privacy](docs/09-security-and-privacy.md) | What data goes where, recording-mode safety, hardening |
+
+## Project layout
+
+```
+backend/         FastAPI app (prediction fallback, recordings API, serves the built frontend)
+frontend/        React + Vite + TypeScript web app; static-host configs
+ml/              Features, training, personal and confidence calibration, sequences, trajectories, experiments/
+models/          Trained classifiers + MediaPipe hand_landmarker.task
+data/            Processed landmarks, attribution; external/ and recordings/ are git-ignored
+reports/         Training logs, metrics, confusion matrices, experiment results
+scripts/         Dataset download, exports, evaluation, Docker smoke test
+docs/            Documentation (see above) and screenshots
+legacy/          Original desktop scripts (archived)
+tests/           Backend and ML tests, parity fixtures for the browser code
+```
+
+Datasets: ASL-NOW (MIT), VIIT multimodal ISL (CC BY 4.0), NIT Rourkela images (CC BY 4.0, ASL test only),
+MediaPipe Hand Landmarker (Apache 2.0); see [data/ATTRIBUTION.md](data/ATTRIBUTION.md). No licence has been
+chosen for the project's own code yet.
 
 ## Author
 

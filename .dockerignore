@@ -1,0 +1,12 @@
+**/node_modules
+**/__pycache__
+.venv
+.git
+data
+legacy
+reports
+runs
+docs
+tests
+frontend/dist
+frontend/public/mediapipe

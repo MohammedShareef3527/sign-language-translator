@@ -1,0 +1,128 @@
+{
+  "data": {
+    "frames": 485,
+    "letters": {
+      "B": 1,
+      "C": 438,
+      "E": 4,
+      "G": 19,
+      "J": 6,
+      "S": 13,
+      "Z": 4
+    }
+  },
+  "shipped_model": {
+    "n": 485,
+    "accuracy": 0.35051546391752575,
+    "nll": 1.7948358504573887,
+    "brier": 0.810667088129967,
+    "ece": 0.2640990733983891,
+    "mce": 0.4257081112599835,
+    "gate": {
+      "gate": 0.8,
+      "kept_fraction": 0.16907216494845362,
+      "accepted_correct": 0.12164948453608247,
+      "accepted_wrong": 0.04742268041237113,
+      "accuracy_on_kept": 0.7195121951219512
+    }
+  },
+  "reliability_bins": [
+    {
+      "range": [
+        0.3,
+        0.4
+      ],
+      "n": 30,
+      "accuracy": 0.4,
+      "mean_confidence": 0.37432379477607575
+    },
+    {
+      "range": [
+        0.4,
+        0.5
+      ],
+      "n": 128,
+      "accuracy": 0.203125,
+      "mean_confidence": 0.4503128116713937
+    },
+    {
+      "range": [
+        0.5,
+        0.6
+      ],
+      "n": 112,
+      "accuracy": 0.2857142857142857,
+      "mean_confidence": 0.5477047243905662
+    },
+    {
+      "range": [
+        0.6,
+        0.7
+      ],
+      "n": 77,
+      "accuracy": 0.2987012987012987,
+      "mean_confidence": 0.6525838374923766
+    },
+    {
+      "range": [
+        0.7,
+        0.8
+      ],
+      "n": 56,
+      "accuracy": 0.32142857142857145,
+      "mean_confidence": 0.7471366826885549
+    },
+    {
+      "range": [
+        0.8,
+        0.9
+      ],
+      "n": 41,
+      "accuracy": 0.5853658536585366,
+      "mean_confidence": 0.8389582989812872
+    },
+    {
+      "range": [
+        0.9,
+        1.0
+      ],
+      "n": 41,
+      "accuracy": 0.8536585365853658,
+      "mean_confidence": 0.9719242790271788
+    }
+  ],
+  "shipped_model_without_C": {
+    "n": 47,
+    "accuracy": 0.5531914893617021,
+    "nll": 4.199498782996323,
+    "brier": 0.6504807522648317,
+    "ece": 0.2752096619578889,
+    "mce": 0.5439683884509611,
+    "gate": {
+      "gate": 0.8,
+      "kept_fraction": 0.6595744680851063,
+      "accepted_correct": 0.5106382978723404,
+      "accepted_wrong": 0.14893617021276595,
+      "accuracy_on_kept": 0.7741935483870968
+    }
+  },
+  "in_sample_temperature_upper_bound": {
+    "T": 3.0842833234227918,
+    "after": {
+      "n": 485,
+      "accuracy": 0.35051546391752575,
+      "nll": 1.3001062946532296,
+      "brier": 0.6957334255879271,
+      "ece": 0.08315830281331071,
+      "mce": 0.2570495529698471,
+      "gate": {
+        "gate": 0.8,
+        "kept_fraction": 0.020618556701030927,
+        "accepted_correct": 0.020618556701030927,
+        "accepted_wrong": 0.0,
+        "accuracy_on_kept": 1.0
+      }
+    },
+    "note": "fitted and scored on the same single signer: optimistic, not deployable"
+  }
+}

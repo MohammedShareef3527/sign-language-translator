@@ -1,0 +1,37 @@
+{
+  "name": "signa-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "predev": "node scripts/copy-assets.mjs",
+    "build": "tsc --noEmit && vite build",
+    "prebuild": "node scripts/copy-assets.mjs",
+    "preview": "vite preview",
+    "test": "node --test \"src/lib/*.test.ts\"",
+    "postinstall": "node scripts/copy-assets.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "5.3.0",
+    "@fontsource/inter": "5.3.0",
+    "@mediapipe/tasks-vision": "0.10.14",
+    "motion": "14.14.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.5",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.8"
+  }
+}

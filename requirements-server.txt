@@ -1,0 +1,7 @@
+# Runtime dependencies of the web server only (backend/ + ml/features.py). Used by the Dockerfile.
+# scikit-learn and joblib must match the versions the models were trained with (requirements.txt).
+numpy==2.4.6
+scikit-learn==1.9.0
+joblib==1.5.3
+fastapi==0.163.0
+uvicorn==0.54.0

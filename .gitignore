@@ -1,10 +1,18 @@
 # Python
 __pycache__/
 *.pyc
-
-# Virtual environments
 .venv/
 venv/
+venv311/
+
+# Third-party datasets are downloaded locally, never committed (size + licensing)
+data/external/
+
+# Training run outputs (large / regenerable); final models are committed explicitly
+runs/
+
+# Consented test recordings are personal data: kept locally, never committed by default
+data/recordings/
 
 # Editor and OS files
 .vscode/

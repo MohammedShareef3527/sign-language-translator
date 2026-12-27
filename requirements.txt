@@ -1,7 +1,6 @@
-opencv-python
-mediapipe
-pyttsx3
-pandas
-joblib
-# model.pkl was saved with scikit-learn 1.9.0
-scikit-learn>=1.9,<1.10
+# Full environment: web server + training / data pipeline (versions verified on 2026-11-14)
+-r requirements-server.txt
+mediapipe==0.10.14
+opencv-contrib-python==4.13.0.92  # mediapipe depends on the contrib build; do not also install opencv-python
+pandas==3.0.3
+matplotlib==3.11.2  # confusion-matrix plots
